@@ -4,3 +4,4 @@ export { forEachEvent, eventsInRange } from "./walk";
 export * from "./transpose";
 export * from "./chords";
 export * from "./convert";
+export * from "./quarters";
