@@ -137,15 +137,15 @@
             },
             {
                 "command": "extension.werckmeister.convertToAbsolute",
-                "title": "Werckmeister: Convert selection to absolute notes (choose chord)"
+                "title": "Werckmeister: Convert selection to absolute notes"
             },
             {
                 "command": "extension.werckmeister.convertToRelative",
-                "title": "Werckmeister: Convert selection to relative degrees (choose chord)"
+                "title": "Werckmeister: Convert selection to relative degrees"
             },
             {
                 "command": "extension.werckmeister.transposeToChord",
-                "title": "Werckmeister: Transpose selection from one chord to another (choose origin and destination chord)"
+                "title": "Werckmeister: Transpose selection"
             }
         ],
         "menus": {
