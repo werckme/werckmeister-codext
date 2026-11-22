@@ -7,43 +7,66 @@ import { findDefaultChordsFile } from "../com/SearchPaths";
 const SettingChordsFile = 'chordsFile';
 const LastChordKey = 'werckmeister.convertPitches.lastChord';
 
-/**
- * The chords file from the settings. If the setting is empty: chords/default.chords in the
- * search paths of sheetc (relative to the sheetc executable, /usr/local/share/werckmeister, ...).
- * Undefined if not found.
- */
-export function findChordsFile(): string | undefined {
-    const settings = vscode.workspace.getConfiguration('werckmeister');
-    const configured: string = settings.get(SettingChordsFile) || '';
-    if (configured) {
-        return fs.existsSync(configured) ? configured : undefined;
-    }
-    return findDefaultChordsFile(settings.get<string>('werckmeisterBinaryDirectory') || undefined);
-}
-
 function openChordsFileSetting(): void {
     vscode.commands.executeCommand('workbench.action.openSettings', `werckmeister.${SettingChordsFile}`);
 }
 
-async function loadChordDefs(): Promise<{ defs: ChordDef[], file: string } | undefined> {
-    const file = findChordsFile();
-    if (!file) {
+export type ChordDefsResult =
+    { defs: ChordDef[], file: string, warning?: string } |
+    { error: string };
+
+/**
+ * Reads the chord definitions from the configured chords file or, if the setting is empty,
+ * from chords/default.chords in the search paths of sheetc (next to the sheetc executable,
+ * ../share/werckmeister, /usr/local/share/werckmeister, ...).
+ */
+export function readChordDefs(configuredFile: string, binaryDirectory?: string): ChordDefsResult {
+    const setting = `"werckmeister.${SettingChordsFile}"`;
+    let file: string;
+    if (configuredFile) {
+        if (!fs.existsSync(configuredFile)) {
+            return { error: `The chords file "${configuredFile}" (setting ${setting}) does not exist.` };
+        }
+        file = configuredFile;
+    } else {
+        const defaultFile = findDefaultChordsFile(binaryDirectory);
+        if (!defaultFile) {
+            return { error: `No chords file found: werckmeister's chords/default.chords is neither next to sheetc nor in its search paths. Please set the path to a .chords file in the setting ${setting}.` };
+        }
+        file = defaultFile;
+    }
+    let text: string;
+    try {
+        text = fs.readFileSync(file, 'utf8');
+    } catch (ex) {
+        return { error: `The chords file "${file}" can not be read: ${ex instanceof Error ? ex.message : ex}` };
+    }
+    const { defs, errors } = parseChordDefs(text);
+    const firstError = errors.length > 0 ? ` Line ${errors[0].line}: ${errors[0].message}` : '';
+    if (defs.length === 0) {
+        return { error: `The chords file "${file}" contains no valid chord definitions.${firstError}` };
+    }
+    const warning = errors.length > 0 ? `The chords file "${file}" contains ${errors.length} invalid line(s), they are ignored.${firstError}` : undefined;
+    return { defs, file, warning };
+}
+
+function loadChordDefs(): { defs: ChordDef[], file: string } | undefined {
+    const settings = vscode.workspace.getConfiguration('werckmeister');
+    const result = readChordDefs(settings.get<string>(SettingChordsFile) || '', settings.get<string>('werckmeisterBinaryDirectory') || undefined);
+    if ('error' in result) {
         const openSettings = 'Open Settings';
         // not awaited: the command is finished, the message stays until the user closes it
-        vscode.window.showErrorMessage(
-            `No chord definitions found. Please set the path to a .chords file (e.g. werckmeister's default.chords) in the setting "werckmeister.${SettingChordsFile}".`,
-            openSettings).then(answer => {
-                if (answer === openSettings) {
-                    openChordsFileSetting();
-                }
-            });
+        vscode.window.showErrorMessage(result.error, openSettings).then(answer => {
+            if (answer === openSettings) {
+                openChordsFileSetting();
+            }
+        });
         return undefined;
     }
-    const { defs, errors } = parseChordDefs(fs.readFileSync(file, 'utf8'));
-    if (errors.length > 0) {
-        vscode.window.showWarningMessage(`${file}: ${errors.length} invalid line(s), e.g. line ${errors[0].line}: ${errors[0].message}`);
+    if (result.warning) {
+        vscode.window.showWarningMessage(result.warning);
     }
-    return { defs, file };
+    return result;
 }
 
 function describe(def: ChordDef): string {
@@ -74,7 +97,7 @@ abstract class AConvertPitches extends ACommand {
         if (!editor) {
             return;
         }
-        const chordDefs = await loadChordDefs();
+        const chordDefs = loadChordDefs();
         if (!chordDefs) {
             return;
         }

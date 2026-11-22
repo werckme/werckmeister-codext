@@ -1,7 +1,10 @@
 import * as assert from 'assert';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import * as fs from 'fs';
+import * as os from 'os';
 import { WMCommandConvertToAbsolute, WMCommandConvertToRelative } from '../../extension';
+import { readChordDefs } from '../../commands/ConvertPitches';
 
 /**
  * Integration tests for "convert selection to absolute notes / relative degrees".
@@ -110,5 +113,61 @@ suite('Convert to absolute / relative', function () {
 		} finally {
 			await vscode.workspace.getConfiguration('werckmeister').update('chordsFile', chordsFile, vscode.ConfigurationTarget.Global);
 		}
+	});
+});
+
+suite('Reading the chords file', () => {
+	let dir: string;
+	suiteSetup(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-chords-')); });
+	suiteTeardown(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+
+	function write(name: string, content: string): string {
+		const file = path.join(dir, name);
+		fs.writeFileSync(file, content);
+		return file;
+	}
+
+	const errorOf = (result: ReturnType<typeof readChordDefs>) => 'error' in result ? result.error : undefined;
+
+	test('valid file', () => {
+		const file = write('ok.chords', 'X: I=0 III=4 V=7\nX7: I=0 III=4 V=7 VII=10');
+		const result = readChordDefs(file);
+		assert.ok(!('error' in result));
+		if (!('error' in result)) {
+			assert.deepStrictEqual(result.defs.map(x => x.name), ['X', 'X7']);
+			assert.strictEqual(result.file, file);
+			assert.strictEqual(result.warning, undefined);
+		}
+	});
+
+	test('configured file does not exist: names the file and the setting', () => {
+		assert.strictEqual(errorOf(readChordDefs('/does/not/exist.chords')),
+			'The chords file "/does/not/exist.chords" (setting "werckmeister.chordsFile") does not exist.');
+	});
+
+	test('empty file', () => {
+		const file = write('empty.chords', '-- only a comment\n\n');
+		assert.strictEqual(errorOf(readChordDefs(file)), `The chords file "${file}" contains no valid chord definitions.`);
+	});
+
+	test('no valid line: the first error is shown', () => {
+		const file = write('invalid.chords', 'Y7: I=0\n');
+		assert.strictEqual(errorOf(readChordDefs(file)),
+			`The chords file "${file}" contains no valid chord definitions. Line 1: invalid chord name "Y7", it has to start with X`);
+	});
+
+	test('some invalid lines: warning, the valid chords are used', () => {
+		const file = write('partly.chords', 'X: I=0 III=4 V=7\nY7: I=0\n');
+		const result = readChordDefs(file);
+		assert.ok(!('error' in result));
+		if (!('error' in result)) {
+			assert.deepStrictEqual(result.defs.map(x => x.name), ['X']);
+			assert.strictEqual(result.warning,
+				`The chords file "${file}" contains 1 invalid line(s), they are ignored. Line 2: invalid chord name "Y7", it has to start with X`);
+		}
+	});
+
+	test('a directory instead of a file can not be read', () => {
+		assert.ok(/^The chords file ".*" can not be read: /.test(errorOf(readChordDefs(dir)) || ''));
 	});
 });
