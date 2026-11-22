@@ -12,9 +12,11 @@ function message(marked: string): string {
 
 suite('Count quarters', () => {
 	test('quarters of the selection', () => {
-		assert.strictEqual(message('[{ c8 d «e f2» }]'), '2 1/2 quarters');
+		assert.strictEqual(message('[{ c8 d «e f2» }]'), '2.5 quarters');
 		assert.strictEqual(message('[{ «c» d }]'), '1 quarter');
-		assert.strictEqual(message('[{ «(c c c)4 d8» }]'), '1 1/2 quarters');
+		assert.strictEqual(message('[{ «(c c c)4 d8» }]'), '1.5 quarters');
+		assert.strictEqual(message('[{ (c «c» c)4 }]'), '0.333 quarters');
+		assert.strictEqual(message('[{ «(c c c)4 c» }]'), '2 quarters');
 	});
 
 	test('several voices', () => {
