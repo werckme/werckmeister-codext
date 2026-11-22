@@ -85,6 +85,23 @@ suite('Convert to absolute / relative', function () {
 		assert.strictEqual(result, '[{ f ab c\' eb\' }]');
 	});
 
+	test('chord selection list: the last item opens the chords file setting', async () => {
+		let settingsOpened = false;
+		const result = await run('[{ «I» }]', async () => {
+			const command = vscode.commands.executeCommand(WMCommandConvertToAbsolute);
+			await new Promise(resolve => setTimeout(resolve, 500)); // wait for the quick pick
+			await vscode.commands.executeCommand('workbench.action.quickOpenSelectPrevious'); // from the first to the last item
+			await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+			await command;
+			await new Promise(resolve => setTimeout(resolve, 500)); // wait for the settings editor
+			const tab = (vscode.window as any).tabGroups.activeTabGroup.activeTab;
+			settingsOpened = !!tab && /settings/i.test(tab.label);
+			await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+		});
+		assert.strictEqual(result, '[{ I }]');
+		assert.ok(settingsOpened, 'the settings editor is opened');
+	});
+
 	test('missing chords file: nothing changes', async () => {
 		await vscode.workspace.getConfiguration('werckmeister').update('chordsFile', '/does/not/exist.chords', vscode.ConfigurationTarget.Global);
 		try {

@@ -21,7 +21,11 @@ export function findChordsFile(): string | undefined {
     return findDefaultChordsFile(settings.get<string>('werckmeisterBinaryDirectory') || undefined);
 }
 
-async function loadChordDefs(): Promise<ChordDef[] | undefined> {
+function openChordsFileSetting(): void {
+    vscode.commands.executeCommand('workbench.action.openSettings', `werckmeister.${SettingChordsFile}`);
+}
+
+async function loadChordDefs(): Promise<{ defs: ChordDef[], file: string } | undefined> {
     const file = findChordsFile();
     if (!file) {
         const openSettings = 'Open Settings';
@@ -30,7 +34,7 @@ async function loadChordDefs(): Promise<ChordDef[] | undefined> {
             `No chord definitions found. Please set the path to a .chords file (e.g. werckmeister's default.chords) in the setting "werckmeister.${SettingChordsFile}".`,
             openSettings).then(answer => {
                 if (answer === openSettings) {
-                    vscode.commands.executeCommand('workbench.action.openSettings', `werckmeister.${SettingChordsFile}`);
+                    openChordsFileSetting();
                 }
             });
         return undefined;
@@ -39,7 +43,7 @@ async function loadChordDefs(): Promise<ChordDef[] | undefined> {
     if (errors.length > 0) {
         vscode.window.showWarningMessage(`${file}: ${errors.length} invalid line(s), e.g. line ${errors[0].line}: ${errors[0].message}`);
     }
-    return defs;
+    return { defs, file };
 }
 
 function describe(def: ChordDef): string {
@@ -50,7 +54,8 @@ function describe(def: ChordDef): string {
 }
 
 interface ChordItem extends vscode.QuickPickItem {
-    chord: Chord;
+    /** undefined: the item which opens the settings */
+    chord?: Chord;
 }
 
 /**
@@ -69,11 +74,11 @@ abstract class AConvertPitches extends ACommand {
         if (!editor) {
             return;
         }
-        const defs = await loadChordDefs();
-        if (!defs) {
+        const chordDefs = await loadChordDefs();
+        if (!chordDefs) {
             return;
         }
-        const chord = typeof chordSymbol === 'string' ? resolveChord(chordSymbol, defs) : await this.pickChord(defs);
+        const chord = typeof chordSymbol === 'string' ? resolveChord(chordSymbol, chordDefs.defs) : await this.pickChord(chordDefs.defs, chordDefs.file);
         if (!chord) {
             if (typeof chordSymbol === 'string') {
                 vscode.window.showErrorMessage(`Unknown chord: ${chordSymbol}`);
@@ -100,7 +105,11 @@ abstract class AConvertPitches extends ACommand {
         });
     }
 
-    private async pickChord(defs: ChordDef[]): Promise<Chord | undefined> {
+    /**
+     * A filterable list of all chords. The title shows where the chord definitions come from,
+     * the last item (always shown) opens the setting to change the chords file.
+     */
+    private async pickChord(defs: ChordDef[], file: string): Promise<Chord | undefined> {
         const items: ChordItem[] = allChords(defs).map(chord => ({ label: chord.symbol, description: describe(chord.def), chord }));
         const lastChord = this.context.globalState.get<string>(LastChordKey);
         const lastIndex = items.findIndex(x => x.label === lastChord);
@@ -108,7 +117,30 @@ abstract class AConvertPitches extends ACommand {
             const [last] = items.splice(lastIndex, 1);
             items.unshift({ ...last, detail: 'last used' });
         }
-        const picked = await vscode.window.showQuickPick(items, { placeHolder: this.placeHolder, matchOnDescription: false });
+        const settingsItem: ChordItem = {
+            label: '$(gear) Use other chord definitions…',
+            description: `setting "werckmeister.${SettingChordsFile}"`,
+            alwaysShow: true,
+        };
+        items.push(settingsItem);
+        const quickPick = vscode.window.createQuickPick<ChordItem>();
+        quickPick.title = `Chords defined in ${file}`;
+        quickPick.placeholder = this.placeHolder;
+        quickPick.matchOnDescription = false;
+        quickPick.items = items;
+        const picked = await new Promise<ChordItem | undefined>(resolve => {
+            quickPick.onDidAccept(() => {
+                resolve(quickPick.selectedItems[0]);
+                quickPick.hide();
+            });
+            quickPick.onDidHide(() => resolve(undefined));
+            quickPick.show();
+        });
+        quickPick.dispose();
+        if (picked === settingsItem) {
+            openChordsFileSetting();
+            return undefined;
+        }
         return picked ? picked.chord : undefined;
     }
 }
