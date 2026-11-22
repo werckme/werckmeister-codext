@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import { Chord, ChordDef, ConvertResult, TextEdit, allChords, parseChordDefs, resolveChord, toAbsolute, toRelative, ROMAN_DEGREES } from 'werckmeister-parser';
+import { Chord, ChordDef, ConvertResult, TextEdit, allChords, parseChordDefs, resolveChord, toAbsolute, toRelative, transposeToChord, ROMAN_DEGREES } from 'werckmeister-parser';
 import { ACommand } from "./ACommand";
 import { findDefaultChordsFile } from "../com/SearchPaths";
 
@@ -81,18 +81,26 @@ interface ChordItem extends vscode.QuickPickItem {
     chord?: Chord;
 }
 
+/** one chord the user has to choose */
+interface ChordStep {
+    placeHolder: string;
+    /** globalState key of the last chosen chord */
+    lastChordKey: string;
+}
+
 /**
- * Converts the notes or degrees of all selections for a chord, which is chosen from a
- * filterable list of all chords (every root with every definition of the chords file).
- * The chord symbol can also be passed as argument (e.g. for key bindings): "C7".
+ * Converts the notes or degrees of all selections for one or more chords (e.g. origin and
+ * destination), which are chosen from a filterable list of all chords (every root with every
+ * definition of the chords file). The chord symbols can also be passed as arguments
+ * (e.g. for key bindings): ["C7"] or ["C", "D"].
  */
 abstract class AConvertPitches extends ACommand {
-    protected abstract convert(text: string, chord: Chord, range: { start: number, end: number }): ConvertResult;
-    protected abstract placeHolder: string;
+    protected abstract steps: ChordStep[];
+    protected abstract convert(text: string, chords: Chord[], range: { start: number, end: number }): ConvertResult;
 
-    /** args[0][0]: optional chord symbol, see excuteCommand in extension.ts */
+    /** args[0]: optional chord symbols, see excuteCommand in extension.ts */
     async execute(...args: any[]): Promise<void> {
-        const chordSymbol: string | undefined = args[0] && args[0][0];
+        const chordSymbols: unknown[] = Array.isArray(args[0]) ? args[0] : [];
         const editor = vscode.window.activeTextEditor;
         if (!editor) {
             return;
@@ -101,20 +109,28 @@ abstract class AConvertPitches extends ACommand {
         if (!chordDefs) {
             return;
         }
-        const chord = typeof chordSymbol === 'string' ? resolveChord(chordSymbol, chordDefs.defs) : await this.pickChord(chordDefs.defs, chordDefs.file);
-        if (!chord) {
-            if (typeof chordSymbol === 'string') {
-                vscode.window.showErrorMessage(`Unknown chord: ${chordSymbol}`);
+        const chords: Chord[] = [];
+        for (let index = 0; index < this.steps.length; ++index) {
+            const step = this.steps[index];
+            const symbol = chordSymbols[index];
+            const chord = typeof symbol === 'string'
+                ? resolveChord(symbol, chordDefs.defs)
+                : await this.pickChord(chordDefs.defs, chordDefs.file, step, index);
+            if (!chord) {
+                if (typeof symbol === 'string') {
+                    vscode.window.showErrorMessage(`Unknown chord: ${symbol}`);
+                }
+                return;
             }
-            return;
+            this.context.globalState.update(step.lastChordKey, chord.symbol);
+            chords.push(chord);
         }
-        this.context.globalState.update(LastChordKey, chord.symbol);
         const document = editor.document;
         const text = document.getText();
         const edits = new Map<number, TextEdit>();
         for (const selection of editor.selections) {
             const range = { start: document.offsetAt(selection.start), end: document.offsetAt(selection.end) };
-            for (const edit of this.convert(text, chord, range).edits) {
+            for (const edit of this.convert(text, chords, range).edits) {
                 edits.set(edit.start, edit); // overlapping selections: convert each pitch only once
             }
         }
@@ -132,9 +148,9 @@ abstract class AConvertPitches extends ACommand {
      * A filterable list of all chords. The title tells that the chords come from a .chords file
      * whose path is a setting, the last item (always shown) opens that setting.
      */
-    private async pickChord(defs: ChordDef[], file: string): Promise<Chord | undefined> {
+    private async pickChord(defs: ChordDef[], file: string, step: ChordStep, stepIndex: number): Promise<Chord | undefined> {
         const items: ChordItem[] = allChords(defs).map(chord => ({ label: chord.symbol, description: describe(chord.def), chord }));
-        const lastChord = this.context.globalState.get<string>(LastChordKey);
+        const lastChord = this.context.globalState.get<string>(step.lastChordKey);
         const lastIndex = items.findIndex(x => x.label === lastChord);
         if (lastIndex >= 0) {
             const [last] = items.splice(lastIndex, 1);
@@ -148,7 +164,11 @@ abstract class AConvertPitches extends ACommand {
         items.push(settingsItem);
         const quickPick = vscode.window.createQuickPick<ChordItem>();
         quickPick.title = `The chords are defined in a .chords file, its path can be changed in the settings ("werckmeister.${SettingChordsFile}")`;
-        quickPick.placeholder = this.placeHolder;
+        if (this.steps.length > 1) {
+            quickPick.step = stepIndex + 1;
+            quickPick.totalSteps = this.steps.length;
+        }
+        quickPick.placeholder = step.placeHolder;
         quickPick.matchOnDescription = false;
         quickPick.items = items;
         const picked = await new Promise<ChordItem | undefined>(resolve => {
@@ -169,15 +189,34 @@ abstract class AConvertPitches extends ACommand {
 }
 
 export class ConvertToAbsolute extends AConvertPitches {
-    protected placeHolder = 'Chord of the selected degrees (e.g. C7, Eb-7), the degrees become notes';
-    protected convert(text: string, chord: Chord, range: { start: number, end: number }): ConvertResult {
-        return toAbsolute(text, chord, { range });
+    protected steps = [{
+        placeHolder: 'Chord of the selected degrees (e.g. C7, Eb-7), the degrees become notes',
+        lastChordKey: LastChordKey,
+    }];
+    protected convert(text: string, chords: Chord[], range: { start: number, end: number }): ConvertResult {
+        return toAbsolute(text, chords[0], { range });
     }
 }
 
 export class ConvertToRelative extends AConvertPitches {
-    protected placeHolder = 'Chord of the selected notes (e.g. C7, Eb-7), the notes become degrees';
-    protected convert(text: string, chord: Chord, range: { start: number, end: number }): ConvertResult {
-        return toRelative(text, chord, { range });
+    protected steps = [{
+        placeHolder: 'Chord of the selected notes (e.g. C7, Eb-7), the notes become degrees',
+        lastChordKey: LastChordKey,
+    }];
+    protected convert(text: string, chords: Chord[], range: { start: number, end: number }): ConvertResult {
+        return toRelative(text, chords[0], { range });
+    }
+}
+
+export class TransposeToChord extends AConvertPitches {
+    protected steps = [{
+        placeHolder: 'Origin: the chord of the selected notes (e.g. C7)',
+        lastChordKey: 'werckmeister.transposeToChord.origin',
+    }, {
+        placeHolder: 'Destination: the chord the notes are transposed to (e.g. F7)',
+        lastChordKey: 'werckmeister.transposeToChord.destination',
+    }];
+    protected convert(text: string, chords: Chord[], range: { start: number, end: number }): ConvertResult {
+        return transposeToChord(text, chords[0], chords[1], { range });
     }
 }

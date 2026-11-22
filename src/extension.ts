@@ -20,7 +20,7 @@ import { getVstConnectionProvider, VstConnectionsProvider } from './com/VstConne
 import { FileWatcher } from './com/FileWatcher';
 import { CountQuarters } from './commands/CountQuarters';
 import { TransposeOctaveUp, TransposeOctaveDown } from './commands/TransposeOctave';
-import { ConvertToAbsolute, ConvertToRelative } from './commands/ConvertPitches';
+import { ConvertToAbsolute, ConvertToRelative, TransposeToChord } from './commands/ConvertPitches';
 
 function excuteCommand(type: (new (context: vscode.ExtensionContext) => ACommand), context: vscode.ExtensionContext, ...args: any[]): Promise<void> {
 	let cmd = new type(context);
@@ -34,6 +34,7 @@ export const WMCommandTransposeOctaveUp = `${_ns}.transposeOctaveUp`;
 export const WMCommandTransposeOctaveDown = `${_ns}.transposeOctaveDown`;
 export const WMCommandConvertToAbsolute = `${_ns}.convertToAbsolute`;
 export const WMCommandConvertToRelative = `${_ns}.convertToRelative`;
+export const WMCommandTransposeToChord = `${_ns}.transposeToChord`;
 export const WMCommandSaveMidi = `${_ns}.saveMidi`;
 export const WMCommandPause = `${_ns}.pause`;
 export const WMPlayFromPosition = `${_ns}.playFromPosition`;
@@ -104,6 +105,9 @@ export function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(disposable);
 
 	disposable = vscode.commands.registerCommand(WMCommandConvertToRelative, excuteCommand.bind(null, ConvertToRelative, context));
+	context.subscriptions.push(disposable);
+
+	disposable = vscode.commands.registerCommand(WMCommandTransposeToChord, excuteCommand.bind(null, TransposeToChord, context));
 	context.subscriptions.push(disposable);
 	
 	disposable = vscode.languages.registerCompletionItemProvider({ scheme: 'file', language: 'werckmeister' }, {

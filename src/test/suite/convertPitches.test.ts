@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as os from 'os';
-import { WMCommandConvertToAbsolute, WMCommandConvertToRelative } from '../../extension';
+import { WMCommandConvertToAbsolute, WMCommandConvertToRelative, WMCommandTransposeToChord } from '../../extension';
 import { readChordDefs } from '../../commands/ConvertPitches';
 
 /**
@@ -113,6 +113,62 @@ suite('Convert to absolute / relative', function () {
 		} finally {
 			await vscode.workspace.getConfiguration('werckmeister').update('chordsFile', chordsFile, vscode.ConfigurationTarget.Global);
 		}
+	});
+});
+
+suite('Transpose to another chord', function () {
+	this.timeout(10000);
+	const transpose = (from: string, to: string, marked: string) =>
+		run(marked, () => vscode.commands.executeCommand(WMCommandTransposeToChord, from, to));
+
+	suiteSetup(async () => {
+		await vscode.workspace.getConfiguration('werckmeister').update('chordsFile', chordsFile, vscode.ConfigurationTarget.Global);
+	});
+
+	suiteTeardown(async () => {
+		await vscode.workspace.getConfiguration('werckmeister').update('chordsFile', undefined, vscode.ConfigurationTarget.Global);
+	});
+
+	test('origin and destination chord as arguments', async () => {
+		assert.strictEqual(await transpose('C', 'D', '[{ «c e g» }]'), '[{ d f# a }]');
+		assert.strictEqual(await transpose('C7', 'Fmaj7', '[{ «c e g bb» }]'), "[{ f a c' e' }]");
+	});
+
+	test('the nearest way, other chord type', async () => {
+		assert.strictEqual(await transpose('C', 'B', '[{ «c e g» }]'), '[{ b, d# f# }]');
+		assert.strictEqual(await transpose('C', 'C-', '[{ «c e g» }]'), '[{ c eb g }]');
+	});
+
+	test('only the selected notes, multiple selections, voices', async () => {
+		assert.strictEqual(
+			await transpose('C', 'D', '[\n{\n  c «e\n}\n{\n  g» c\n}\n]'),
+			'[\n{\n  c f#\n}\n{\n  a c\n}\n]');
+		assert.strictEqual(await transpose('C', 'D', '[{ «c» e «g» }]'), '[{ d e a }]');
+	});
+
+	test('both chords from the selection list: the last used origin and destination are offered first', async () => {
+		await transpose('G7', 'C7', '[{ «g» }]'); // remember G7 -> C7
+		const result = await run('[{ «g b d f» }]', async () => {
+			const command = vscode.commands.executeCommand(WMCommandTransposeToChord);
+			for (let step = 0; step < 2; ++step) {
+				await new Promise(resolve => setTimeout(resolve, 500)); // wait for the quick pick
+				await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+			}
+			await command;
+		});
+		assert.strictEqual(result, "[{ c' e' g bb }]"); // G -> C: 5 semitones up
+	});
+
+	test('cancel in the second step: nothing changes', async () => {
+		const result = await run('[{ «c» }]', async () => {
+			const command = vscode.commands.executeCommand(WMCommandTransposeToChord);
+			await new Promise(resolve => setTimeout(resolve, 500));
+			await vscode.commands.executeCommand('workbench.action.acceptSelectedQuickOpenItem');
+			await new Promise(resolve => setTimeout(resolve, 500));
+			await vscode.commands.executeCommand('workbench.action.closeQuickOpen');
+			await command;
+		});
+		assert.strictEqual(result, '[{ c }]');
 	});
 });
 

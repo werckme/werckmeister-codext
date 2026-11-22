@@ -96,23 +96,60 @@ function convert(text: string, options: ConvertOptions, kind: "degree" | "pitch"
     return { edits, skipped };
 }
 
+/** a degree with accidentals and octave, e.g. "VIIb'" -> { degree: 7, accidentals: -1, octave: 1 } */
+interface DegreeValue {
+    /** 1 (I) .. 7 (VII) */
+    degree: number;
+    accidentals: number;
+    octave: number;
+}
+
+/** the note text (c, bb, c#') of a degree for the chord, undefined if not possible */
+function degreeToNote(value: DegreeValue, chord: Chord): string | undefined {
+    const root = rootOf(chord);
+    const def = chord.def.degrees.find(x => x.degree === value.degree);
+    if (!def) {
+        return undefined;
+    }
+    const semitones = root.semitones + def.semitones + value.accidentals + 12 * value.octave;
+    const spelled = spell((root.letter + value.degree - 1) % 7, semitones, MAX_NOTE_ACCIDENTALS, chord.root.includes("b"));
+    if (!spelled) {
+        return undefined;
+    }
+    return LETTERS[spelled.letter] + accidentalText(spelled.accidentals) + octaveMarks(spelled.octave);
+}
+
+/** the degree of a note (pitch name like "c#" and octave) for the chord, undefined if not possible */
+function noteToDegree(name: string, octave: number, chord: Chord): (DegreeValue & { adjunct: boolean }) | undefined {
+    const match = /^([a-g])(#*|b*)$/.exec(name);
+    if (!match) {
+        return undefined;
+    }
+    const root = rootOf(chord);
+    const letter = LETTERS.indexOf(match[1]);
+    const semitones = NATURAL_SEMITONES[letter] + accidentalValue(match[2]) + 12 * octave;
+    const degree = ((letter - root.letter + 7) % 7) + 1;
+    const def = chord.def.degrees.find(x => x.degree === degree);
+    if (!def) {
+        return undefined;
+    }
+    const diff = semitones - root.semitones - def.semitones;
+    const degreeOctave = Math.round(diff / 12);
+    const accidentals = diff - 12 * degreeOctave;
+    if (Math.abs(accidentals) > MAX_DEGREE_ACCIDENTALS) {
+        return undefined;
+    }
+    return { degree, accidentals, octave: degreeOctave, adjunct: def.adjunct };
+}
+
 /** degrees -> notes, e.g. with C7: I III V VII -> c e g bb */
 export function toAbsolute(text: string, chord: Chord, options: ConvertOptions = {}): ConvertResult {
-    const root = rootOf(chord);
-    const preferFlats = chord.root.includes("b");
     return convert(text, options, "degree", pitch => {
         const match = /^(VII|VI|V|IV|III|II|I)(#*|b*)$/.exec(pitch.name);
-        const degree = match ? ROMAN_DEGREES.indexOf(match[1]) + 1 : 0;
-        const def = chord.def.degrees.find(x => x.degree === degree);
-        if (!match || !def) {
+        if (!match) {
             return undefined;
         }
-        const semitones = root.semitones + def.semitones + accidentalValue(match[2]) + 12 * pitch.octave;
-        const spelled = spell((root.letter + degree - 1) % 7, semitones, MAX_NOTE_ACCIDENTALS, preferFlats);
-        if (!spelled) {
-            return undefined;
-        }
-        return LETTERS[spelled.letter] + accidentalText(spelled.accidentals) + octaveMarks(spelled.octave);
+        return degreeToNote({ degree: ROMAN_DEGREES.indexOf(match[1]) + 1, accidentals: accidentalValue(match[2]), octave: pitch.octave }, chord);
     });
 }
 
@@ -121,25 +158,38 @@ export function toAbsolute(text: string, chord: Chord, options: ConvertOptions =
  * Notes which are not a chord tone get accidentals (c# -> I#), adjunct degrees are forced (d -> !II).
  */
 export function toRelative(text: string, chord: Chord, options: ConvertOptions = {}): ConvertResult {
-    const root = rootOf(chord);
     return convert(text, options, "pitch", pitch => {
-        const match = /^([a-g])(#*|b*)$/.exec(pitch.name);
-        if (!match) {
+        const value = noteToDegree(pitch.name, pitch.octave, chord);
+        if (!value || value.octave < MIN_OCTAVE || value.octave > MAX_OCTAVE) {
             return undefined;
         }
-        const letter = LETTERS.indexOf(match[1]);
-        const semitones = NATURAL_SEMITONES[letter] + accidentalValue(match[2]) + 12 * pitch.octave;
-        const degree = ((letter - root.letter + 7) % 7) + 1;
-        const def = chord.def.degrees.find(x => x.degree === degree);
-        if (!def) {
+        return (value.adjunct ? "!" : "") + ROMAN_DEGREES[value.degree - 1] + accidentalText(value.accidentals) + octaveMarks(value.octave);
+    });
+}
+
+/**
+ * The shift of the root from one chord to the other, the nearest way:
+ * -5 .. +6 semitones (C -> B: -1, C -> G: -5, C -> F#: +6).
+ */
+export function nearestRootShift(from: Chord, to: Chord): number {
+    const up = ((rootOf(to).semitones - rootOf(from).semitones) % 12 + 12) % 12;
+    return up > 6 ? up - 12 : up;
+}
+
+/**
+ * Transposes notes from one chord to another via their degrees: the degree of a note in the
+ * origin chord becomes the same degree in the destination chord. The chord types may differ
+ * (C -> C-: e -> eb). The root moves the nearest way (C -> B: c -> b,), see nearestRootShift.
+ * Degrees, aliases and extended pitches are untouched, notes beyond the octave limit are skipped.
+ */
+export function transposeToChord(text: string, from: Chord, to: Chord, options: ConvertOptions = {}): ConvertResult {
+    const destinationRoot = rootOf(from).semitones + nearestRootShift(from, to);
+    const octaveShift = (destinationRoot - rootOf(to).semitones) / 12;
+    return convert(text, options, "pitch", pitch => {
+        const value = noteToDegree(pitch.name, pitch.octave, from);
+        if (!value) {
             return undefined;
         }
-        const diff = semitones - root.semitones - def.semitones;
-        const octave = Math.round(diff / 12);
-        const accidentals = diff - 12 * octave;
-        if (Math.abs(accidentals) > MAX_DEGREE_ACCIDENTALS || octave < MIN_OCTAVE || octave > MAX_OCTAVE) {
-            return undefined;
-        }
-        return (def.adjunct ? "!" : "") + ROMAN_DEGREES[degree - 1] + accidentalText(accidentals) + octaveMarks(octave);
+        return degreeToNote({ ...value, octave: value.octave + octaveShift }, to);
     });
 }

@@ -1,7 +1,7 @@
 import * as assert from "assert";
 import * as fs from "fs";
 import * as path from "path";
-import { applyEdits, parseChordDefs, parseDocument, resolveChord, toAbsolute, toRelative } from "../src";
+import { applyEdits, nearestRootShift, parseChordDefs, parseDocument, resolveChord, toAbsolute, toRelative, transposeToChord } from "../src";
 
 const { defs } = parseChordDefs(fs.readFileSync(path.resolve(__dirname, "../../test/fixtures/default.chords"), "utf8"));
 
@@ -91,6 +91,61 @@ describe("to absolute / to relative", () => {
                 const back = absolute(chord, rel);
                 assert.deepStrictEqual(midiPitches(back), midiPitches(src), `${src}\n${rel}\n${back}`);
             });
+        }
+    });
+});
+
+describe("transpose to another chord", () => {
+    /** `«` and `»` mark the selection, without markers: the whole text */
+    function transpose(from: string, to: string, marked: string): string {
+        const origin = resolveChord(from, defs)!;
+        const destination = resolveChord(to, defs)!;
+        assert.ok(origin && destination, `${from} ${to}`);
+        const start = marked.indexOf("«");
+        const doc = marked.replace("«", "").replace("»", "");
+        const range = start < 0 ? undefined : { start, end: marked.indexOf("»") - 1 };
+        return applyEdits(doc, transposeToChord(doc, origin, destination, { range }).edits);
+    }
+
+    describe("nearestRootShift", () => {
+        const cases: [string, string, number][] = [
+            ["C", "D", 2], ["C", "B", -1], ["C", "G", -5], ["C", "F", 5], ["C", "F#", 6], ["C", "Gb", 6],
+            ["B", "C", 1], ["G", "C", 5], ["C#", "Db", 0], ["Eb", "A", 6], ["A", "Eb", 6],
+        ];
+        for (const [from, to, shift] of cases) {
+            it(`${from} -> ${to}: ${shift}`, () => assert.strictEqual(nearestRootShift(resolveChord(from, defs)!, resolveChord(to, defs)!), shift));
+        }
+    });
+
+    const cases: [string, string, string, string, string][] = [
+        ["same chord type, other root", "C", "D", "[{ c e g c' }]", "[{ d f# a d' }]"],
+        ["the nearest way down: C -> B", "C", "B", "[{ c e g }]", "[{ b, d# f# }]"],
+        ["the nearest way down: C -> G", "C", "G", "[{ c e g }]", "[{ g, b, d }]"],
+        ["tritone: up", "C", "F#", "[{ c }]", "[{ f# }]"],
+        ["other chord type: C -> C-", "C", "C-", "[{ c e g }]", "[{ c eb g }]"],
+        ["other chord type and root: C7 -> Fmaj7", "C7", "Fmaj7", "[{ c e g bb }]", "[{ f a c' e' }]"],
+        ["flat root: spelled with flats", "C", "Eb", "[{ c e g }]", "[{ eb g bb }]"],
+        ["non chord tones keep their distance", "C", "D", "[{ c# d f }]", "[{ d# e g }]"],
+        ["octaves", "C", "D", "[{ c, e'' g,,, }]", "[{ d, f#'' a,,, }]"],
+        ["durations, ties, tags, chords, groups", "C", "D",
+            "[{ c4. \"t\"@e8~ <c e g>2 (c g)4 }]",
+            "[{ d4. \"t\"@f#8~ <d f# a>2 (d a)4 }]"],
+        ["only notes in the selection", "C", "D", "[{ c «e g» c }]", "[{ c f# a c }]"],
+        ["degrees, aliases and other events are untouched", "C", "D",
+            "[{ I c \"bd\" x r \\p /cc: 7 100/ C7 }]",
+            "[{ I d \"bd\" x r \\p /cc: 7 100/ C7 }]"],
+        ["notes beyond the octave limit are skipped", "C", "D", "[{ b''''' c }]", "[{ b''''' d }]"],
+    ];
+    for (const [name, from, to, src, expected] of cases) {
+        it(`${name} (${from} -> ${to})`, () => assert.strictEqual(transpose(from, to, src), expected));
+    }
+
+    it("there and back again gives the same pitches", () => {
+        const src = "[{ c c# d eb e f f# g ab a bb b c' e,, }]";
+        for (const [from, to] of [["C", "D"], ["C", "B"], ["F#-7", "Bb-7"], ["C7", "A7"]]) {
+            const there = transpose(from, to, src);
+            assert.deepStrictEqual(parseDocument(there).errors, []);
+            assert.deepStrictEqual(midiPitches(transpose(to, from, there)), midiPitches(src), `${from} -> ${to}: ${there}`);
         }
     });
 });

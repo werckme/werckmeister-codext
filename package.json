@@ -25,6 +25,7 @@
         "onCommand:extension.werckmeister.transposeOctaveDown",
         "onCommand:extension.werckmeister.convertToAbsolute",
         "onCommand:extension.werckmeister.convertToRelative",
+        "onCommand:extension.werckmeister.transposeToChord",
         "onView:werckmeister-vstConnections",
         "onLanguage:werckmeister"
     ],
@@ -141,6 +142,10 @@
             {
                 "command": "extension.werckmeister.convertToRelative",
                 "title": "Werckmeister: Convert selection to relative degrees (choose chord)"
+            },
+            {
+                "command": "extension.werckmeister.transposeToChord",
+                "title": "Werckmeister: Transpose selection from one chord to another (choose origin and destination chord)"
             }
         ],
         "menus": {
@@ -179,6 +184,10 @@
                 {
                     "when": "editorLangId == werckmeister",
                     "command": "extension.werckmeister.convertToRelative"
+                },
+                {
+                    "when": "editorLangId == werckmeister",
+                    "command": "extension.werckmeister.transposeToChord"
                 },
                 {
                     "when": "resourceExtname == .sheet",
