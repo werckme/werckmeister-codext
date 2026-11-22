@@ -69,7 +69,8 @@ export function applyEdits(text: string, edits: TextEdit[]): string {
     return text;
 }
 
-function overlaps(a: Span, range: Span): boolean {
+/** true if `a` overlaps the range, an empty range (cursor) overlaps a span if it touches it */
+export function overlaps(a: Span, range: Span): boolean {
     if (range.start === range.end) {
         return a.start <= range.start && range.start <= a.end;
     }

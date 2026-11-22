@@ -23,6 +23,8 @@
         "onCommand:extension.werckmeister.countQuarters",
         "onCommand:extension.werckmeister.transposeOctaveUp",
         "onCommand:extension.werckmeister.transposeOctaveDown",
+        "onCommand:extension.werckmeister.convertToAbsolute",
+        "onCommand:extension.werckmeister.convertToRelative",
         "onView:werckmeister-vstConnections",
         "onLanguage:werckmeister"
     ],
@@ -131,6 +133,14 @@
             {
                 "command": "extension.werckmeister.transposeOctaveDown",
                 "title": "Werckmeister: Transpose selection one octave down"
+            },
+            {
+                "command": "extension.werckmeister.convertToAbsolute",
+                "title": "Werckmeister: Convert selection to absolute notes (choose chord)"
+            },
+            {
+                "command": "extension.werckmeister.convertToRelative",
+                "title": "Werckmeister: Convert selection to relative degrees (choose chord)"
             }
         ],
         "menus": {
@@ -161,6 +171,14 @@
                 {
                     "when": "editorLangId == werckmeister",
                     "command": "extension.werckmeister.transposeOctaveDown"
+                },
+                {
+                    "when": "editorLangId == werckmeister",
+                    "command": "extension.werckmeister.convertToAbsolute"
+                },
+                {
+                    "when": "editorLangId == werckmeister",
+                    "command": "extension.werckmeister.convertToRelative"
                 },
                 {
                     "when": "resourceExtname == .sheet",
@@ -252,6 +270,11 @@
                     "default": 7935,
                     "description": "VST UDP Port, must match with the port set in the Werckmeister-VST preferences."
                 },
+                "werckmeister.chordsFile": {
+                    "type": "string",
+                    "default": "",
+                    "description": "Path to the chord definitions (e.g. werckmeister's default.chords) used to convert notes to degrees and back. If empty, the default.chords of the werckmeister installation is used."
+                },
                 "werckmeister.playerArguments": {
                     "type": "string",
                     "default": "",
@@ -266,7 +289,7 @@
         "test-parser": "npm --prefix packages/werckmeister-parser install && npm --prefix packages/werckmeister-parser test",
         "test-webview": "tsc -p WebViewApp && mocha --exit \"WebViewApp/out/test/**/*.test.js\"",
         "watch": "tsc -watch -p ./",
-        "pretest": "npm run compile",
+        "pretest": "npm run compile && webpack --mode development",
         "test": "node ./out/test/runTest.js",
         "build-webviewapp": "webpack --config webViewApp.webpack.config.js",
         "webview-dev": "webpack --config webViewApp.webpack.config.js --watch",
