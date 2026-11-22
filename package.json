@@ -273,7 +273,7 @@
                 "werckmeister.chordsFile": {
                     "type": "string",
                     "default": "",
-                    "description": "Path to the chord definitions (e.g. werckmeister's default.chords) used to convert notes to degrees and back. If empty, the default.chords of the werckmeister installation is used."
+                    "description": "Path to the chord definitions (e.g. werckmeister's default.chords) used to convert notes to degrees and back. If empty, chords/default.chords is searched like sheetc does: next to sheetc (from \"werckmeisterBinaryDirectory\" or PATH), in ../share/werckmeister, /usr/local/share/werckmeister (not on Windows), WM_SOUNDFONT_PATH and WM_SEARCH_PATH."
                 },
                 "werckmeister.playerArguments": {
                     "type": "string",

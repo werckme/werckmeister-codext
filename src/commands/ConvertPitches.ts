@@ -1,33 +1,24 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
-import * as path from 'path';
 import { Chord, ChordDef, ConvertResult, TextEdit, allChords, parseChordDefs, resolveChord, toAbsolute, toRelative, ROMAN_DEGREES } from 'werckmeister-parser';
 import { ACommand } from "./ACommand";
+import { findDefaultChordsFile } from "../com/SearchPaths";
 
 const SettingChordsFile = 'chordsFile';
 const LastChordKey = 'werckmeister.convertPitches.lastChord';
 
-/** where werckmeister installs its default.chords if the setting is empty */
-function defaultChordsFileCandidates(): string[] {
-    const settings = vscode.workspace.getConfiguration('werckmeister');
-    const binaryDirectory: string | null = settings.get('werckmeisterBinaryDirectory') || null;
-    const candidates: string[] = [];
-    if (binaryDirectory) {
-        candidates.push(path.join(binaryDirectory, '..', 'share', 'werckmeister', 'chords', 'default.chords'));
-        candidates.push(path.join(binaryDirectory, 'chords', 'default.chords'));
-    }
-    candidates.push('/usr/local/share/werckmeister/chords/default.chords');
-    candidates.push('/usr/share/werckmeister/chords/default.chords');
-    return candidates;
-}
-
-/** the chords file from the settings or the default one, undefined if not found */
+/**
+ * The chords file from the settings. If the setting is empty: chords/default.chords in the
+ * search paths of sheetc (relative to the sheetc executable, /usr/local/share/werckmeister, ...).
+ * Undefined if not found.
+ */
 export function findChordsFile(): string | undefined {
-    const configured: string = vscode.workspace.getConfiguration('werckmeister').get(SettingChordsFile) || '';
+    const settings = vscode.workspace.getConfiguration('werckmeister');
+    const configured: string = settings.get(SettingChordsFile) || '';
     if (configured) {
         return fs.existsSync(configured) ? configured : undefined;
     }
-    return defaultChordsFileCandidates().find(x => fs.existsSync(x));
+    return findDefaultChordsFile(settings.get<string>('werckmeisterBinaryDirectory') || undefined);
 }
 
 async function loadChordDefs(): Promise<ChordDef[] | undefined> {
