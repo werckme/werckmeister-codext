@@ -20,7 +20,7 @@ export function quartersMessage(text: string, start: number, end: number): strin
     }
     if (result.notCounted.length > 0) {
         const notCounted = result.notCounted.map(x => text.substring(x.start, x.end)).join(' ');
-        message += `. Not counted: ${notCounted} (repeated bars and multi measure rests depend on the time signature, phrases without duration on their definition)`;
+        message += `. Not counted (phrases without duration): ${notCounted}`;
     }
     return message;
 }

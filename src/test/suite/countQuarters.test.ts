@@ -21,9 +21,12 @@ suite('Count quarters', () => {
 		assert.strictEqual(message('[\n{\n  c «d\n}\n{\n  e2» f\n}\n]'), '3 quarters (voice at line 2: 1, voice at line 5: 2)');
 	});
 
-	test('not counted events are mentioned', () => {
-		assert.strictEqual(message('[{ «c %» }]'),
-			'1 quarter. Not counted: % (repeated bars and multi measure rests depend on the time signature, phrases without duration on their definition)');
+	test('repeated bars and multi measure rests: bars of the signature', () => {
+		assert.strictEqual(message('[{ /signature: 3 4/ c2. | «% | =2=» }]'), '9 quarters');
+	});
+
+	test('phrases without duration are mentioned as not counted', () => {
+		assert.strictEqual(message('[{ «c >"p"» }]'), '1 quarter. Not counted (phrases without duration): >"p"');
 	});
 
 	test('no events', () => {

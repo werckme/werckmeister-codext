@@ -10,9 +10,10 @@ import { overlaps } from "./transpose";
  *   at the beginning of a voice the default is a quarter (`4`)
  * - groups: `(c c c)4` takes exactly one quarter, its events share it in the ratio of their
  *   durations (triplet); a group without duration takes the sum of its events
+ * - `%` (repeated bar) takes one bar, `=N=` (multi measure rest) N bars; the bar length comes from
+ *   the last `/signature: 3 4/` in the voice (3 quarters), default 4/4
  * - meta events, expressions, chord symbols, bar lines and vorschlag notes take no time
- * - `%`, `=N=` (need the time signature) and phrases without duration are not counted,
- *   they are reported in `notCounted`
+ * - phrases without duration are not counted, they are reported in `notCounted`
  */
 
 function gcd(a: number, b: number): number {
@@ -69,6 +70,7 @@ export class Fraction {
 
 const ZERO = new Fraction(0);
 const QUARTER = new Fraction(1);
+const FOUR_FOUR = new Fraction(4);
 
 /** n-tuplets: n notes in the time of the next lower power of two (n5 -> 4/5, n7 -> 4/7, n9 -> 8/9) */
 const TUPLET_FACTORS: Record<string, Fraction> = {
@@ -102,6 +104,8 @@ interface Leaf {
 interface Context {
     /** the duration of the predecessor */
     current: Fraction;
+    /** the length of a bar, from the last /signature/ */
+    bar: Fraction;
     notCounted: EventNode[];
 }
 
@@ -148,8 +152,18 @@ function leaves(events: EventNode[], context: Context): Leaf[] {
                 }
                 break;
             case "repeatBar":
+                result.push({ event, quarters: context.bar });
+                break;
             case "multiMeasureRest":
-                context.notCounted.push(event);
+                result.push({ event, quarters: context.bar.multiply(new Fraction(event.bars)) });
+                break;
+            case "meta":
+                if (event.name === "signature") {
+                    const [numerator, denominator] = event.args.map(x => parseInt(x.value, 10));
+                    if (numerator > 0 && denominator > 0) {
+                        context.bar = new Fraction(numerator * 4, denominator);
+                    }
+                }
                 break;
             default:
                 // meta events, expressions, chord symbols, bar lines, errors: no time
@@ -169,7 +183,7 @@ export interface QuarterCount {
     /** voices with selected events */
     voices: VoiceQuarters[];
     total: Fraction;
-    /** selected events which can not be counted: `%`, `=N=`, phrases without duration */
+    /** selected events which can not be counted: phrases without duration */
     notCounted: EventNode[];
 }
 
@@ -191,7 +205,7 @@ export function countQuarters(text: string, range: Span): QuarterCount {
         if (!overlaps(sequence.span, range)) {
             continue;
         }
-        const context: Context = { current: QUARTER, notCounted: [] };
+        const context: Context = { current: QUARTER, bar: FOUR_FOUR, notCounted: [] };
         const selected = leaves(sequence.events, context).filter(x => overlaps(x.event, range));
         notCounted.push(...context.notCounted.filter(x => overlaps(x, range)));
         if (selected.length === 0) {

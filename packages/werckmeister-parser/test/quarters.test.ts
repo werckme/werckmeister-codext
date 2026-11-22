@@ -50,6 +50,14 @@ describe("count quarters", () => {
         ["vorschlag takes no time", "[{ «c8-> d4» }]", "1"],
         ["tagged events", "[{ «\"t\"@c2 \"t\"@(c c c)4» }]", "3"],
         ["phrase definition", "p = c8 «d e»;\n[{ c }]", "1"],
+        ["% repeats a bar: 4/4 by default", "[{ c d e f | «%» }]", "4"],
+        ["=N= multi measure rest: 4/4 by default", "[{ «=3=» }]", "12"],
+        ["signature 3 4", "[{ /signature: 3 4/ c d e | «% =2=» }]", "9"],
+        ["signature 6 8", "[{ /signature: 6 8/ «%» }]", "3"],
+        ["signature 7 16", "[{ /signature: 7 16/ «%» }]", "1 3/4"],
+        ["the last signature before the event counts", "[{ /signature: 3 4/ % /signature: 5 4/ «%» }]", "5"],
+        ["signature is per voice", "[{ /signature: 3 4/ } { «%» }]", "4"],
+        ["notes, % and =N= together: c2 d = 4, % = 3, =2= = 6", "[{ /signature: 3 4/ «c2 d | % | =2=» }]", "13"],
     ];
     for (const [name, src, expected] of cases) {
         it(name, () => assert.strictEqual(count(src), expected));
@@ -62,10 +70,10 @@ describe("count quarters", () => {
         assert.strictEqual(result.total.toString(), "6");
     });
 
-    it("events which can not be counted without the time signature or the phrase are reported", () => {
-        const doc = "[{ c % =2= >\"p\" d }]";
+    it("phrases without duration are not counted, they are reported", () => {
+        const doc = "[{ c >\"p\" d >\"p\"2 }]";
         const result = countQuarters(doc, { start: 0, end: doc.length });
-        assert.strictEqual(result.total.toString(), "2");
-        assert.deepStrictEqual(result.notCounted.map(x => doc.substring(x.start, x.end)), ["%", "=2=", ">\"p\""]);
+        assert.strictEqual(result.total.toString(), "4");
+        assert.deepStrictEqual(result.notCounted.map(x => doc.substring(x.start, x.end)), [">\"p\""]);
     });
 });
