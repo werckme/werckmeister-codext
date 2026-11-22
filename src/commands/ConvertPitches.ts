@@ -106,8 +106,8 @@ abstract class AConvertPitches extends ACommand {
     }
 
     /**
-     * A filterable list of all chords. The title shows where the chord definitions come from,
-     * the last item (always shown) opens the setting to change the chords file.
+     * A filterable list of all chords. The title tells that the chords come from a .chords file
+     * whose path is a setting, the last item (always shown) opens that setting.
      */
     private async pickChord(defs: ChordDef[], file: string): Promise<Chord | undefined> {
         const items: ChordItem[] = allChords(defs).map(chord => ({ label: chord.symbol, description: describe(chord.def), chord }));
@@ -118,13 +118,13 @@ abstract class AConvertPitches extends ACommand {
             items.unshift({ ...last, detail: 'last used' });
         }
         const settingsItem: ChordItem = {
-            label: '$(gear) Use other chord definitions…',
-            description: `setting "werckmeister.${SettingChordsFile}"`,
+            label: `$(gear) Change the path of the .chords file in the settings ("werckmeister.${SettingChordsFile}")`,
+            description: `current: ${file}`,
             alwaysShow: true,
         };
         items.push(settingsItem);
         const quickPick = vscode.window.createQuickPick<ChordItem>();
-        quickPick.title = `Chords defined in ${file}`;
+        quickPick.title = `The chords are defined in a .chords file, its path can be changed in the settings ("werckmeister.${SettingChordsFile}")`;
         quickPick.placeholder = this.placeHolder;
         quickPick.matchOnDescription = false;
         quickPick.items = items;
