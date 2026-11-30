@@ -1,6 +1,6 @@
 # Werckmeister
 
-This extension provides support for the [Werckmeister](https://werckme.github.io) sheet music compiler.
+This extension provides support for the [Werckmeister](https://werckme.org/werckmeister/) sheet music compiler.
 
 
 ## Features
@@ -48,7 +48,7 @@ Analyse the compiled MIDI file of a sheet.
 
 ## Prerequisites
 
-* [Werckmeister](https://werckme.github.io) Version >= 0.1.53 installed
+* [Werckmeister](https://werckme.org/werckmeister/) Version >= 0.1.53 installed
 
 ## Installation
 
