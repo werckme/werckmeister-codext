@@ -86,7 +86,12 @@ async function compare(file: string, viewType: ViewType, legacyWindow: any): Pro
     const bytes = new Uint8Array(fs.readFileSync(file));
     const expected = await scenario(legacyWindow, () => new legacyWindow.WmDbg.WmMidiFileDebugger(), bytes, viewType);
     resetModernDocument();
-    const actual = await scenario(modernWindow, () => new WmMidiFileDebugger(), bytes, viewType);
+    const createDebugger = () => {
+        const dbg = new WmMidiFileDebugger();
+        dbg.trackFilter.selectionChangedDelay = 0; // the legacy version has no debounce
+        return dbg;
+    };
+    const actual = await scenario(modernWindow, createDebugger, bytes, viewType);
     assert.strictEqual(actual.length, expected.length, "number of snapshots");
     for (let i = 0; i < expected.length; ++i) {
         assert.strictEqual(actual[i][0], expected[i][0]);

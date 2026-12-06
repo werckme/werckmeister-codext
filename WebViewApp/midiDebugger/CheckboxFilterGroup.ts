@@ -13,9 +13,11 @@ export class CheckboxFilterGroup {
     selected: Record<number, boolean> = {};
     /** false until the checkboxes are created, all tracks are shown until then */
     initalized = false;
-    /** called once for all changes made at the same time */
+    /** called once after the last change (debounced), rendering the views is expensive for large files */
     onSelectionChanged: () => void = () => { };
-    private notifyPending = false;
+    /** debounce time in ms */
+    selectionChangedDelay = 300;
+    private notifyTimer: ReturnType<typeof setTimeout> | undefined;
 
     createElement(checkboxItems: CheckboxItem[]): HTMLDivElement {
         this.initalized = true;
@@ -84,13 +86,7 @@ export class CheckboxFilterGroup {
     }
 
     private notifySelectionChanged(): void {
-        if (this.notifyPending) {
-            return;
-        }
-        this.notifyPending = true;
-        setTimeout(() => {
-            this.notifyPending = false;
-            this.onSelectionChanged();
-        });
+        clearTimeout(this.notifyTimer);
+        this.notifyTimer = setTimeout(() => this.onSelectionChanged(), this.selectionChangedDelay);
     }
 }

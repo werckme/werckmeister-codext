@@ -11,6 +11,7 @@ describe("CheckboxFilterGroup", () => {
         resetModernDocument();
         changes = 0;
         group = new CheckboxFilterGroup();
+        group.selectionChangedDelay = 0;
         group.onSelectionChanged = () => { ++changes; };
         const element = group.createElement([0, 1, 2, 3, 4].map(value => ({ name: `t${value}`, value })));
         document.body.appendChild(element);
@@ -62,6 +63,20 @@ describe("CheckboxFilterGroup", () => {
         release();
         assertSelected([false, false, false, false, true]);
         await tick();
+        assert.strictEqual(changes, 1);
+    });
+
+    it("notifies once after the last change (debounced)", async () => {
+        const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+        group.selectionChangedDelay = 100;
+        for (const idx of [0, 1, 2]) {
+            press(idx);
+            release();
+            await wait(40);
+        }
+        assertSelected([false, false, false, true, true]);
+        assert.strictEqual(changes, 0);
+        await wait(150);
         assert.strictEqual(changes, 1);
     });
 
