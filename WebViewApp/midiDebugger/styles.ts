@@ -131,9 +131,15 @@ export const styles = `
     color: white;
 }
 
+[class*="wm-dbg-"]
+{
+    background-color: #858585; // fallback
+}
+
 .wm-dbg-listview tr.note-off {
     opacity: 0.7;
 }
+/* track colors: chosen for maximum perceptual distance (OKLab), readable with black text */
 .wm-dbg-track-0
 , .track-0 .event 
 {
@@ -142,82 +148,168 @@ export const styles = `
 .wm-dbg-track-1 
 , .track-1 .event
 {
-    background-color: #6F69AC;
+    background-color: #FF26FF;
 }
 .wm-dbg-track-2 
 , .track-2 .event
 {
-    background-color: #95DAC1;
+    background-color: #00B200;
 }
 .wm-dbg-track-3
 , .track-3 .event
 {
-    background-color: #FFEBA1;
+    background-color: #FF6600;
 }
 .wm-dbg-track-4 
 , .track-4 .event
 {
-    background-color: #FD6F96;
+    background-color: #00B2FF;
 }
 .wm-dbg-track-5 
 , .track-5 .event
 {
-    background-color: #3DB2FF;
+    background-color: #80FF00;
 }
 .wm-dbg-track-6 
 , .track-6 .event
 {
-    background-color: #FFB830;
+    background-color: #FF99FF;
 }
 .wm-dbg-track-7 
 , .track-7 .event
 {
-    background-color: #FF2442;
+    background-color: #FFCC80;
 }
 .wm-dbg-track-8 
 , .track-8 .event
 {
-    background-color: #FF4848;
+    background-color: #FF4C99;
 }
 .wm-dbg-track-9 
 , .track-9 .event
 {
-    background-color: #AC66CC;
+    background-color: #9980FF;
 }
 .wm-dbg-track-10 
 , .track-10 .event
 {
-    background-color: #F37121;
+    background-color: #66FFFF;
 }
 .wm-dbg-track-11 
 , .track-11 .event
 {
-    background-color: #F5B461;
+    background-color: #809999;
 }
 .wm-dbg-track-12 
 , .track-12 .event
 {
-    background-color: #D92027;
+    background-color: #FFFF00;
 }
 .wm-dbg-track-13 
 , .track-13 .event
 {
-    background-color: #BC658D;
+    background-color: #4CE699;
 }
 .wm-dbg-track-14 
 , .track-14 .event
 {
-    background-color: #8D448B;
+    background-color: #FF9999;
 }
 .wm-dbg-track-15 
 , .track-15 .event
 {
-    background-color: #DF0E62;
+    background-color: #999900;
 }
 .wm-dbg-track-16 
 , .track-16 .event
 {
-    background-color: #FF2E4C;
+    background-color: #FFCCFF;
+}
+/* tracks 17-33: the colors of 0-16, darkened to 60% */
+.wm-dbg-track-17
+, .track-17 .event
+{
+    background-color: color-mix(in srgb, white 80%, black);
+}
+.wm-dbg-track-18
+, .track-18 .event
+{
+    background-color: color-mix(in srgb, #FF26FF 80%, black);
+}
+.wm-dbg-track-19
+, .track-19 .event
+{
+    background-color: color-mix(in srgb, #00B200 80%, black);
+}
+.wm-dbg-track-20
+, .track-20 .event
+{
+    background-color: color-mix(in srgb, #FF6600 80%, black);
+}
+.wm-dbg-track-21
+, .track-21 .event
+{
+    background-color: color-mix(in srgb, #00B2FF 80%, black);
+}
+.wm-dbg-track-22
+, .track-22 .event
+{
+    background-color: color-mix(in srgb, #80FF00 80%, black);
+}
+.wm-dbg-track-23
+, .track-23 .event
+{
+    background-color: color-mix(in srgb, #FF99FF 80%, black);
+}
+.wm-dbg-track-24
+, .track-24 .event
+{
+    background-color: color-mix(in srgb, #FFCC80 80%, black);
+}
+.wm-dbg-track-25
+, .track-25 .event
+{
+    background-color: color-mix(in srgb, #FF4C99 80%, black);
+}
+.wm-dbg-track-26
+, .track-26 .event
+{
+    background-color: color-mix(in srgb, #9980FF 80%, black);
+}
+.wm-dbg-track-27
+, .track-27 .event
+{
+    background-color: color-mix(in srgb, #66FFFF 80%, black);
+}
+.wm-dbg-track-28
+, .track-28 .event
+{
+    background-color: color-mix(in srgb, #809999 80%, black);
+}
+.wm-dbg-track-29
+, .track-29 .event
+{
+    background-color: color-mix(in srgb, #FFFF00 80%, black);
+}
+.wm-dbg-track-30
+, .track-30 .event
+{
+    background-color: color-mix(in srgb, #4CE699 80%, black);
+}
+.wm-dbg-track-31
+, .track-31 .event
+{
+    background-color: color-mix(in srgb, #FF9999 80%, black);
+}
+.wm-dbg-track-32
+, .track-32 .event
+{
+    background-color: color-mix(in srgb, #999900 80%, black);
+}
+.wm-dbg-track-33
+, .track-33 .event
+{
+    background-color: color-mix(in srgb, #FFCCFF 80%, black);
 }
 
 
