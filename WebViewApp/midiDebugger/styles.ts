@@ -359,7 +359,14 @@ export const styles = `
     top: -2px;
 }
 
+/* the whole field handles the mouse */
+.chkbx-grp input {
+    pointer-events: none;
+}
+
 .chkbx-grp > div {
+    cursor: pointer;
+    user-select: none;
     margin-left: 3px;
     padding: 1px 5px;
     border: 1px solid slategray;

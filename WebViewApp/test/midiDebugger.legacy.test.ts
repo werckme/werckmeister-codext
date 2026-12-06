@@ -105,16 +105,6 @@ describe("same output as the legacy javascript implementation", function () {
     });
     after(() => console.warn = consoleWarn);
 
-    it("injects the same styles", () => {
-        resetModernDocument();
-        document.head.innerHTML = "";
-        new WmMidiFileDebugger();
-        const styleText = (doc: Document) => Array.from(doc.querySelectorAll("style")).map(x => x.textContent!.trim()).join("\n");
-        const expected = styleText(legacyWindow.document);
-        assert.ok(expected.length > 1000, "legacy styles are injected");
-        assert.strictEqual(styleText(document), expected);
-    });
-
     describe("fixtures", () => {
         for (const file of fixtureFiles()) {
             for (const viewType of ["piano", "list"] as ViewType[]) {

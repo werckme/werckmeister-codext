@@ -6,19 +6,33 @@ export interface CheckboxItem {
 
 /**
  * A group of checkboxes (one per track) to filter the events shown in the views.
+ * A click anywhere in a field toggles it, dragging over other fields sets them to the same state.
  */
 export class CheckboxFilterGroup {
     /** selection state by item value */
     selected: Record<number, boolean> = {};
     /** false until the checkboxes are created, all tracks are shown until then */
     initalized = false;
-    onSelectionChanged: (value: number, checked: boolean) => void = () => { };
+    /** called once for all changes made at the same time */
+    onSelectionChanged: () => void = () => { };
+    private notifyPending = false;
 
     createElement(checkboxItems: CheckboxItem[]): HTMLDivElement {
         this.initalized = true;
         const div = document.createElement("div");
         div.className = "chkbx-grp";
-        for (const item of checkboxItems) {
+        const checkboxes: HTMLInputElement[] = [];
+        /** the running drag: the state to set and the last visited field */
+        let drag: { checked: boolean, index: number } | null = null;
+        const setChecked = (index: number, checked: boolean) => {
+            if (checkboxes[index].checked === checked) {
+                return;
+            }
+            checkboxes[index].checked = checked;
+            this.selected[checkboxItems[index].value] = checked;
+            this.notifySelectionChanged();
+        };
+        checkboxItems.forEach((item, index) => {
             const value = item.value;
             const defaultSelected = true;
             this.selected[value] = defaultSelected;
@@ -30,17 +44,53 @@ export class CheckboxFilterGroup {
             label.innerText = item.name;
             const checkbox = document.createElement("input");
             checkbox.checked = defaultSelected;
+            // keyboard only, the checkbox itself gets no mouse events (see styles)
             checkbox.onclick = () => {
-                const checked = checkbox.checked;
-                this.selected[value] = checked;
-                setTimeout(() => this.onSelectionChanged(value, checked));
+                this.selected[value] = checkbox.checked;
+                this.notifySelectionChanged();
+            };
+            grp.onmousedown = (ev) => {
+                if (ev.button !== 0) {
+                    return;
+                }
+                ev.preventDefault(); // no text selection while dragging
+                drag = { checked: !checkbox.checked, index };
+                setChecked(index, drag.checked);
+                window.addEventListener("mouseup", () => { drag = null; }, { once: true });
+            };
+            grp.onmouseenter = (ev) => {
+                if (!drag) {
+                    return;
+                }
+                if (!(ev.buttons & 1)) { // released outside of the window
+                    drag = null;
+                    return;
+                }
+                // a fast mouse skips fields, so set everything in between too
+                const [from, to] = [Math.min(drag.index, index), Math.max(drag.index, index)];
+                for (let i = from; i <= to; ++i) {
+                    setChecked(i, drag.checked);
+                }
+                drag.index = index;
             };
             checkbox.type = "checkbox";
             checkbox.name = String(value);
             grp.appendChild(checkbox);
             grp.appendChild(label);
             div.appendChild(grp);
-        }
+            checkboxes.push(checkbox);
+        });
         return div;
+    }
+
+    private notifySelectionChanged(): void {
+        if (this.notifyPending) {
+            return;
+        }
+        this.notifyPending = true;
+        setTimeout(() => {
+            this.notifyPending = false;
+            this.onSelectionChanged();
+        });
     }
 }
