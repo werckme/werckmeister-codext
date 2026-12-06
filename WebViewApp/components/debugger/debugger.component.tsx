@@ -162,6 +162,7 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
                 <select value={this.state.selectedView} id="view-switch-ctrl" onChange={(ev) => this.onViewChange(ev)}>
                     <option value="pianorollview">Piano Roll</option>
                     <option value="listview">MIDI Event List</option>
+                    <option value="scoreview">Score</option>
                 </select>
                 <MidiViewComponent
                     viewType={this.state.selectedView}

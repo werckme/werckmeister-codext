@@ -339,6 +339,7 @@
         "react-dom": "^16.10.2",
         "taskkill": "^3.0.0",
         "udp-free-port": "^1.0.0",
+        "verovio": "6.4.1",
         "werckmeister-parser": "file:packages/werckmeister-parser"
     }
 }

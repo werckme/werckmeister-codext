@@ -6,6 +6,7 @@ import { injectStyles } from "./styles";
 import { AView, DebugMidiFile } from "./views/AView";
 import { ListView } from "./views/ListView";
 import { PianoRollView } from "./views/PianoRollView";
+import { ScoreView } from "./views/ScoreView";
 
 declare global {
     interface Window {
@@ -15,7 +16,7 @@ declare global {
 }
 
 /**
- * Shows the events of a midi file in a piano roll or a list view,
+ * Shows the events of a midi file in a piano roll, a list or a score view,
  * with a track filter (checkbox per track) and a search (list view only).
  */
 export class WmMidiFileDebugger {
@@ -44,6 +45,10 @@ export class WmMidiFileDebugger {
 
     addPianoRollView(element: HTMLElement): void {
         this.views.push(new PianoRollView(element, this.trackFilter));
+    }
+
+    addScoreView(element: HTMLElement): void {
+        this.views.push(new ScoreView(element, this.trackFilter));
     }
 
     clearViews(): void {

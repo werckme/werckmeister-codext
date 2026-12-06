@@ -8,14 +8,15 @@ const highlightedClassName = "highlighted";
 
 const viewTypes = {
     Piano: "Piano",
-    List: "List"
+    List: "List",
+    Score: "Score"
 };
 
 const undefinedSourcePos = 2147483647;
 const foundBySearch = 'found-by-search';
 
 export interface MidiViewProps {
-    /** "listview" or anything else for the piano roll */
+    /** "listview", "scoreview" or anything else for the piano roll */
     viewType: string;
     debugSymbols: DebugSymbol[] | null;
     /** the midi file, base64 encoded */
@@ -80,6 +81,8 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
         if (prevProps.viewType !== this.props.viewType) {
             if (this.props.viewType === 'listview') {
                 this.switchToListView();
+            } else if (this.props.viewType === 'scoreview') {
+                this.switchToScoreView();
             } else {
                 this.switchToPianoRollView();
             }
@@ -187,6 +190,15 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
         this.dbgMidi.update();
         this.initListener();
         this.viewType = viewTypes.List;
+        this.setState({ viewType: this.viewType });
+    }
+
+    switchToScoreView() {
+        this.dbgMidi.clearViews();
+        this.dbgMidi.addScoreView(this.midiView);
+        this.dbgMidi.update();
+        this.initListener();
+        this.viewType = viewTypes.Score;
         this.setState({ viewType: this.viewType });
     }
 

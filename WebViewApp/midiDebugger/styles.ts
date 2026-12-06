@@ -109,6 +109,16 @@ export const styles = `
 }
 
 
+/* SCORE VIEW */
+.score-view {
+    margin-left: 50px;
+}
+
+.score-view svg {
+    color: inherit;
+}
+
+
 /* LIST VIEW */
 .wm-dbg-listview {
     font-family: monospace;

@@ -353,6 +353,7 @@ export class InspectorView extends AWebView {
                 }
 			);
             let jsPath = vscode.Uri.file(this.getExtensionPath('WebViewApp', 'dist', 'WebViewApp.dist.js'));
+            let verovioPath = vscode.Uri.file(this.getExtensionPath('WebViewApp', 'dist', 'verovio-toolkit-wasm.js'));
             let htmlPath = vscode.Uri.file(this.getExtensionPath('WebViewApp', 'inspector.html'));
 
 			this.currentPanel.webview.onDidReceiveMessage(this.onWebViewMessage.bind(this), undefined, this.context.subscriptions);
@@ -370,6 +371,7 @@ export class InspectorView extends AWebView {
 
             fs.readFile(htmlPath.fsPath, 'utf8', (err, data) => {
                 data = data.replace("$mainSrc", this.toWebViewUri(jsPath))
+                    .replace("$verovioSrc", this.toWebViewUri(verovioPath));
                 this.currentPanel!.webview.html = data;
                 resolve(this.currentPanel as vscode.WebviewPanel);
             });
