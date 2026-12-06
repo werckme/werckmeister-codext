@@ -1,3 +1,8 @@
+# Version 1.1.21
+* debugger track filter improvements
+* debugger piano roll scale controls
+<img src="https://raw.githubusercontent.com/werckme/werckmeister-codext/master/assets/features/pianoroll-improvements.gif">
+
 # Version 1.1.20
 * transpose command
 
