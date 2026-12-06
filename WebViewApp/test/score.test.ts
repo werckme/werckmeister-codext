@@ -40,9 +40,9 @@ function rhythm(trackNotes: ScoreNote[], beats = 4, beatType = 4): string {
 describe("score", () => {
     it("key cues", () => {
         const keys: [string, number | null][] = [
-            ["key: c", 0], ["key: c#", 7], ["key: cb", -7], ["key: c#-major", 7], ["key: c#-minor", 4],
-            ["key: a-minor", 0], ["key:Bb", -2], ["key: g#-major", -4], ["key: fb-minor", 1],
-            ["key: h", null], ["key: c-dorian", null], ["A", null],
+            ["score: key-c", 0], ["score: key-c#", 7], ["score: key-cb", -7], ["score: key-c#-major", 7], ["score: key-c#-minor", 4],
+            ["score: key-a-minor", 0], ["score:key-Bb", -2], ["score: key-g#-major", -4], ["score: key-fb-minor", 1],
+            ["score: key-h", null], ["score: key-c-dorian", null], ["key: c", null], ["A", null],
         ];
         for (const [text, fifths] of keys) {
             assert.strictEqual(parseKeyCue(text), fifths, text);

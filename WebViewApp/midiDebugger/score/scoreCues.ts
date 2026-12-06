@@ -1,6 +1,6 @@
-/** instructions for the score view, written as cue events: `/cue: "key: c#-minor"/`, `/cue: "score: f-clef"/`, `/cue: "score: drums-mode"/` */
+/** instructions for the score view, written as cue events: `/cue: "score: key-c#-minor"/`, `/cue: "score: f-clef"/`, `/cue: "score: drums-mode"/` */
 
-const keyRegex = /^\s*key\s*:\s*([a-g])(#|b)?(?:\s*-\s*(major|minor))?\s*$/i;
+const keyRegex = /^\s*score\s*:\s*key-([a-g])(#|b)?(?:-(major|minor))?\s*$/i;
 const clefRegex = /^\s*score\s*:\s*([gfc])-clef\s*$/i;
 const drumsModeRegex = /^\s*score\s*:\s*drums-mode\s*$/i;
 
