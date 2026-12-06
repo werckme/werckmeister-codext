@@ -7,7 +7,7 @@ import { CheckboxFilterGroup, DebugMidiFile, getTracks, ScoreView } from "../mid
 import { midiToMusicXml, scoreToMusicXml } from "../midiDebugger/score/musicXml";
 import { spellPitch } from "../midiDebugger/score/pitch";
 import { createVoices, layoutVoice, unitsPerQuarter } from "../midiDebugger/score/rhythm";
-import { isDrumsModeCue, parseKeyCue } from "../midiDebugger/score/scoreCues";
+import { isDrumsModeCue, parseClefCue, parseKeyCue } from "../midiDebugger/score/scoreCues";
 import { createMeasures, createScoreModel, ScoreNote, ScoreTrack } from "../midiDebugger/score/scoreModel";
 import { VerovioToolkit } from "../midiDebugger/score/verovio";
 
@@ -27,7 +27,7 @@ const notes = (...values: [number, number, number][]): ScoreNote[] =>
     values.map(([pitch, start, end], i) => ({ id: `n1-${i}`, pitch, start, end }));
 
 const track = (trackNotes: ScoreNote[], options: Partial<ScoreTrack> = {}): ScoreTrack =>
-    ({ index: 1, name: "lead", notes: trackNotes, keys: [], isDrums: false, ...options });
+    ({ index: 1, name: "lead", notes: trackNotes, keys: [], isDrums: false, clef: null, ...options });
 
 /** the first voice of the first measure, e.g. "1/4 1/8. r1/16", tuplets as "1/8:3" */
 function rhythm(trackNotes: ScoreNote[], beats = 4, beatType = 4): string {
@@ -97,6 +97,14 @@ describe("score", () => {
         assert.deepStrictEqual(parts.map(x => (x.match(/<accidental>\w+/g) || []).map(a => a.slice(12))),
             [["natural", "sharp"], ["sharp", "natural", "sharp"]]);
         assert.ok(xml.includes(`<tied type="start"/>`) && xml.includes(`id="n1-3-part2"`));
+    });
+
+    it("clef by cue, otherwise by the pitches", () => {
+        assert.deepStrictEqual(["score: f-clef", "score:G-clef", "score: c-clef", "score: drums-mode", "f-clef"].map(parseClefCue),
+            ["F", "G", "C", null, null]);
+        const clef = (pitch: number, options: Partial<ScoreTrack> = {}) => /<clef><sign>(\w+)/.exec(
+            scoreToMusicXml({ tracks: [track(notes([pitch, 0, 1]), options)], measures: createMeasures([], 1) }))![1];
+        assert.deepStrictEqual([clef(72), clef(48), clef(72, { clef: "F" }), clef(48, { clef: "C" })], ["G", "F", "F", "C"]);
     });
 
     it("drums mode", () => {

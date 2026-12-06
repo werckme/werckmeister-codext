@@ -1,6 +1,7 @@
-/** instructions for the score view, written as cue events: `/cue: "key: c#-minor"/`, `/cue: "score: drums-mode"/` */
+/** instructions for the score view, written as cue events: `/cue: "key: c#-minor"/`, `/cue: "score: f-clef"/`, `/cue: "score: drums-mode"/` */
 
 const keyRegex = /^\s*key\s*:\s*([a-g])(#|b)?(?:\s*-\s*(major|minor))?\s*$/i;
+const clefRegex = /^\s*score\s*:\s*([gfc])-clef\s*$/i;
 const drumsModeRegex = /^\s*score\s*:\s*drums-mode\s*$/i;
 
 /** position of the major keys in the circle of fifths */
@@ -27,6 +28,14 @@ export function parseKeyCue(text: string): number | null {
         return fifths - 12;
     }
     return fifths < -7 ? fifths + 12 : fifths;
+}
+
+export type Clef = "G" | "F" | "C";
+
+/** null if it is another cue */
+export function parseClefCue(text: string): Clef | null {
+    const match = clefRegex.exec(text);
+    return match ? match[1].toUpperCase() as Clef : null;
 }
 
 export function isDrumsModeCue(text: string): boolean {

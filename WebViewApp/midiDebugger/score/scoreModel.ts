@@ -1,7 +1,7 @@
 import * as MidiEvents from "midievents";
 import { eventDataToString, isCue, isNoteOff, isNoteOn, trackIndexOf } from "../midiHelper";
 import { DebugMidiFile } from "../views/AView";
-import { isDrumsModeCue, parseKeyCue } from "./scoreCues";
+import { Clef, isDrumsModeCue, parseClefCue, parseKeyCue } from "./scoreCues";
 
 /** all positions and durations are in quarters */
 
@@ -24,6 +24,8 @@ export interface ScoreTrack {
     notes: ScoreNote[];
     keys: KeyChange[];
     isDrums: boolean;
+    /** null: depends on the pitches */
+    clef: Clef | null;
 }
 
 export interface Measure {
@@ -85,7 +87,7 @@ export function createScoreModel(midifile: DebugMidiFile, isTrackVisible: (track
         const index = trackIndexOf(event);
         const eventIndex = eventCounts[index] = (eventCounts[index] ?? -1) + 1;
         const track = tracks[index] = tracks[index]
-            || { index, name: midifile.trackNames[index], notes: [], keys: [], isDrums: false };
+            || { index, name: midifile.trackNames[index], notes: [], keys: [], isDrums: false, clef: null };
         if (event.type === MidiEvents.EVENT_META && event.subtype === MidiEvents.EVENT_META_TIME_SIGNATURE) {
             signatures.push({ position, beats: event.param1!, beatType: 2 ** event.param2! });
             continue;
@@ -96,6 +98,7 @@ export function createScoreModel(midifile: DebugMidiFile, isTrackVisible: (track
             if (fifths !== null) {
                 track.keys.push({ position, fifths });
             }
+            track.clef = track.clef || parseClefCue(text);
             track.isDrums = track.isDrums || isDrumsModeCue(text);
             continue;
         }

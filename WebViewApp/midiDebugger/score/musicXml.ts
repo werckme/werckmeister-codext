@@ -2,6 +2,7 @@ import _ from "lodash";
 import { DebugMidiFile } from "../views/AView";
 import { alterOfKey, drumNoteOf, spellPitch, WrittenPitch } from "./pitch";
 import { Chord, createVoices, layoutVoice, Segment, unitsPerQuarter } from "./rhythm";
+import { Clef } from "./scoreCues";
 import { createScoreModel, Measure, ScoreModel, ScoreNote, ScoreTrack, tolerance } from "./scoreModel";
 
 const typeNames: [number, string][] = [
@@ -15,6 +16,9 @@ const accidentalNames: Record<number, string> = {
 };
 
 const middleC = 60;
+
+/** the staff line of the clef: treble, bass and alto */
+const clefLines: Record<Clef, number> = { G: 2, F: 4, C: 3 };
 
 /** the notes of a chord may be written in several tied parts, also over the bar line */
 class Ties {
@@ -72,9 +76,8 @@ function clefOf(track: ScoreTrack): string {
     if (track.isDrums) {
         return "<clef><sign>percussion</sign></clef>";
     }
-    return _.meanBy(track.notes, x => x.pitch) < middleC
-        ? "<clef><sign>F</sign><line>4</line></clef>"
-        : "<clef><sign>G</sign><line>2</line></clef>";
+    const clef = track.clef || (_.meanBy(track.notes, x => x.pitch) < middleC ? "F" : "G");
+    return `<clef><sign>${clef}</sign><line>${clefLines[clef]}</line></clef>`;
 }
 
 function attributesOf(track: ScoreTrack, measure: Measure, previous: Measure | undefined): string {

@@ -114,8 +114,10 @@ export const styles = `
     margin-left: 50px;
 }
 
+/* verovio sets the stroke only, note heads and clefs are filled */
 .score-view svg {
     color: inherit;
+    fill: currentColor;
 }
 
 
