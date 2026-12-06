@@ -49,6 +49,8 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
     private viewType: string;
     private searchTerm = "";
     private lastSearch = "";
+    /** the play position in quarters */
+    private position = 0;
 
     constructor(props: MidiViewProps) {
         super(props);
@@ -196,6 +198,7 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
     switchToScoreView() {
         this.dbgMidi.clearViews();
         this.dbgMidi.addScoreView(this.midiView);
+        this.view.setPosition(this.position, false);
         this.dbgMidi.update();
         this.initListener();
         this.viewType = viewTypes.Score;
@@ -315,6 +318,11 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
 
     prevSearchResult() {
         this.navigateSearchResult(null, -1);
+    }
+
+    setPosition(position: number, follow: boolean) {
+        this.position = position;
+        this.view.setPosition(position, follow);
     }
 
     setZoom(zoomX: number, zoomY: number) {

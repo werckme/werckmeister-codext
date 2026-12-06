@@ -4,6 +4,8 @@ export interface VerovioToolkit {
     loadData(data: string): boolean | number;
     getPageCount(): number;
     renderToSVG(page: number): string;
+    /** 0 if the element does not exist */
+    getPageWithElement(id: string): number;
 }
 
 interface VerovioGlobal {

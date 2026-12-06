@@ -99,12 +99,13 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
 
     updateSheetTime(sheetTime: number) {
         this.setState({ sheetTime: sheetTime });
+        this.midiViewComponent?.setPosition(sheetTime, this.state.isFollowTransport);
         this.follow(sheetTime);
     }
 
-    /** scrolls the view to the current play position */
+    /** scrolls the view horizontally to the current play position, the score view scrolls by itself */
     follow(sheetTime: number) {
-        if (!this.state.isFollowTransport) {
+        if (!this.state.isFollowTransport || this.state.selectedView === "scoreview") {
             return;
         }
         const positionChanged = sheetTime !== this.lastFollowPosition;

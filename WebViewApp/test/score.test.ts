@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import MIDIFile from "midifile";
 import { CheckboxFilterGroup, DebugMidiFile, getTracks, ScoreView } from "../midiDebugger";
-import { midiToMusicXml, scoreToMusicXml } from "../midiDebugger/score/musicXml";
+import { createScore, midiToScore } from "../midiDebugger/score/musicXml";
 import { spellPitch } from "../midiDebugger/score/pitch";
 import { createVoices, layoutVoice, unitsPerQuarter } from "../midiDebugger/score/rhythm";
 import { isDrumsModeCue, parseClefCue, parseKeyCue } from "../midiDebugger/score/scoreCues";
@@ -88,7 +88,7 @@ describe("score", () => {
 
     it("the key is valid for its track only, accidentals are written once per measure", () => {
         const melody: [number, number, number][] = [[61, 0, 1], [60, 1, 2], [60, 2, 3], [61, 3, 5]];
-        const xml = scoreToMusicXml({
+        const { musicXml: xml } = createScore({
             tracks: [track(notes(...melody), { keys: [{ position: 0, fifths: 2 }] }), track(notes(...melody), { index: 2 })],
             measures: createMeasures([], 5),
         });
@@ -103,12 +103,19 @@ describe("score", () => {
         assert.deepStrictEqual(["score: f-clef", "score:G-clef", "score: c-clef", "score: drums-mode", "f-clef"].map(parseClefCue),
             ["F", "G", "C", null, null]);
         const clef = (pitch: number, options: Partial<ScoreTrack> = {}) => /<clef><sign>(\w+)/.exec(
-            scoreToMusicXml({ tracks: [track(notes([pitch, 0, 1]), options)], measures: createMeasures([], 1) }))![1];
+            createScore({ tracks: [track(notes([pitch, 0, 1]), options)], measures: createMeasures([], 1) }).musicXml)![1];
         assert.deepStrictEqual([clef(72), clef(48), clef(72, { clef: "F" }), clef(48, { clef: "C" })], ["G", "F", "F", "C"]);
     });
 
+    it("written notes have their position, tied parts too", () => {
+        const { notes: written } = createScore({ tracks: [track(notes([60, 3, 6], [62, 6, 7]))], measures: createMeasures([], 7) });
+        assert.deepStrictEqual(written, [
+            { id: "n1-0", start: 3, end: 4 }, { id: "n1-0-part2", start: 4, end: 6 }, { id: "n1-1", start: 6, end: 7 },
+        ]);
+    });
+
     it("drums mode", () => {
-        const xml = scoreToMusicXml({ tracks: [track(notes([36, 0, 1], [42, 1, 2]), { isDrums: true })], measures: createMeasures([], 2) });
+        const { musicXml: xml } = createScore({ tracks: [track(notes([36, 0, 1], [42, 1, 2]), { isDrums: true })], measures: createMeasures([], 2) });
         assert.ok(xml.includes("<sign>percussion</sign>"));
         assert.ok(xml.includes("<notehead>x</notehead>"));
         assert.ok(!xml.includes("<pitch>") && !xml.includes("<key>"));
@@ -119,7 +126,7 @@ describe("score", () => {
         const all = createScoreModel(midifile).tracks;
         assert.ok(all.length > 1);
         assert.deepStrictEqual(createScoreModel(midifile, x => x === all[0].index).tracks.map(x => x.index), [all[0].index]);
-        assert.strictEqual(midiToMusicXml(midifile, () => false), null);
+        assert.strictEqual(midiToScore(midifile, () => false), null);
     });
 
     it("verovio renders every note with its id", async function () {
@@ -127,19 +134,20 @@ describe("score", () => {
         const toolkit = await toolkitReady;
         for (const file of [...fixtureFiles(), ...corpusFiles()]) {
             const midifile = readMidi(new Uint8Array(fs.readFileSync(file)));
-            const xml = midiToMusicXml(midifile);
-            if (!xml) {
+            const score = midiToScore(midifile);
+            if (!score) {
                 continue;
             }
-            assert.ok(toolkit.loadData(xml), path.basename(file));
+            assert.ok(toolkit.loadData(score.musicXml), path.basename(file));
             const ids = new Set<string>();
             for (let page = 1; page <= toolkit.getPageCount(); ++page) {
-                for (const match of Array.from(toolkit.renderToSVG(page).matchAll(/id="(n\d+-\d+-\d+)"/g))) {
+                for (const match of Array.from(toolkit.renderToSVG(page).matchAll(/id="(n\d+-\d+-\d+(?:-part\d+)?)"/g))) {
                     ids.add(match[1]);
                 }
             }
             const missing = createScoreModel(midifile).tracks.flatMap(x => x.notes).filter(x => !ids.has(x.id));
             assert.deepStrictEqual(missing, [], path.basename(file));
+            assert.deepStrictEqual(score.notes.filter(x => !ids.has(x.id)), [], path.basename(file));
         }
     });
 
@@ -149,6 +157,23 @@ describe("score", () => {
         const midifile = readMidi(fixture("368_cue_in_repeats.sheet.mid"));
         await view.renderAsync(midifile);
         assert.ok(document.querySelectorAll(".score-view svg g.note").length > 0);
+        const score = midiToScore(midifile)!;
+        const playing = () => Array.from(document.querySelectorAll(".playing")).map(x => x.id).sort();
+        const soundingAt = (position: number) => score.notes.filter(x => x.start <= position && x.end > position).map(x => x.id).sort();
+        const [first] = score.notes;
+        const position = (first.start + first.end) / 2;
+        view.setPosition(position, true);
+        assert.ok(playing().includes(first.id));
+        assert.deepStrictEqual(playing(), soundingAt(position));
+        // the highlighting survives rendering
+        await view.renderAsync(midifile);
+        assert.deepStrictEqual(playing(), soundingAt(position));
+        // a note between two positions
+        const skipped = score.notes.find(x => x.start > position)!;
+        view.setPosition(skipped.end + 0.01, false);
+        assert.ok(playing().includes(skipped.id));
+        view.setPosition(0, true);
+        assert.deepStrictEqual(playing(), []);
         // cleared while verovio is loading
         const rendering = view.renderAsync(midifile);
         view.clear();

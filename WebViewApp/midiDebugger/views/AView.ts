@@ -90,6 +90,13 @@ export abstract class AView {
         return null;
     }
 
+    /**
+     * Shows the play position (in quarters, 0: stopped).
+     * @param _follow scroll to the position
+     */
+    setPosition(_position: number, _follow: boolean): void {
+    }
+
     /** clears the view and renders the midi file */
     abstract update(midifile: DebugMidiFile): void;
     abstract render(midifile: DebugMidiFile): void;

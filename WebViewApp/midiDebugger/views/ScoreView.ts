@@ -1,6 +1,6 @@
 import _ from "lodash";
 import { CheckboxFilterGroup } from "../CheckboxFilterGroup";
-import { midiToMusicXml } from "../score/musicXml";
+import { midiToScore, WrittenNote } from "../score/musicXml";
 import { loadVerovio, VerovioToolkit } from "../score/verovio";
 import { AView, DebugMidiFile } from "./AView";
 
@@ -9,6 +9,11 @@ const scale = 40;
 /** in pixel */
 const pageHeight = 800;
 const minPageWidth = 400;
+/** the top of the window is covered by the transport */
+const topOffset = 130;
+const playingClass = "playing";
+/** a larger step (in quarters) between two positions is a jump */
+const maxPositionStep = 2;
 
 /**
  * Shows the notes as score, engraved by verovio. The ids of the svg notes contain
@@ -18,6 +23,11 @@ export class ScoreView extends AView {
     private container: HTMLElement | null = null;
     private pageObserver: IntersectionObserver | null = null;
     private resizeObserver: ResizeObserver | null = null;
+    private toolkit: VerovioToolkit | null = null;
+    private pages: HTMLElement[] = [];
+    private notes: WrittenNote[] = [];
+    private position = 0;
+    private playingNotes: WrittenNote[] = [];
     /** incremented by every rendering, to ignore outdated ones */
     private renderId = 0;
 
@@ -31,6 +41,7 @@ export class ScoreView extends AView {
         this.pageObserver?.disconnect();
         this.resizeObserver?.disconnect();
         this.container = null;
+        this.resetScore();
         super.clear();
     }
 
@@ -56,8 +67,8 @@ export class ScoreView extends AView {
             this.renderOnResize(this.container, midifile);
         }
         const container = this.container;
-        const musicXml = midiToMusicXml(midifile, trackIndex => this.isTrackVisible(trackIndex));
-        if (!musicXml) {
+        const score = midiToScore(midifile, trackIndex => this.isTrackVisible(trackIndex));
+        if (!score) {
             this.showMessage("No notes to show.");
             return;
         }
@@ -75,9 +86,12 @@ export class ScoreView extends AView {
             header: "none",
             footer: "none",
         });
-        if (!toolkit.loadData(musicXml)) {
+        if (!toolkit.loadData(score.musicXml)) {
             throw new Error("verovio could not read the score");
         }
+        this.toolkit = toolkit;
+        this.notes = score.notes;
+        this.playingNotes = this.findPlayingNotes(this.position, this.position);
         this.renderPages(container, toolkit);
         this.endRender();
     }
@@ -86,7 +100,7 @@ export class ScoreView extends AView {
     private renderPages(container: HTMLElement, toolkit: VerovioToolkit): void {
         this.pageObserver?.disconnect();
         container.innerHTML = "";
-        const pages = _.range(1, toolkit.getPageCount() + 1).map(pageNumber => {
+        this.pages = _.range(1, toolkit.getPageCount() + 1).map(pageNumber => {
             const page = document.createElement("div");
             page.className = "score-page";
             page.style.minHeight = `${pageHeight}px`;
@@ -94,22 +108,95 @@ export class ScoreView extends AView {
             container.appendChild(page);
             return page;
         });
-        const renderPage = (page: HTMLElement) => {
-            page.innerHTML = toolkit.renderToSVG(Number(page.dataset.page));
-            page.style.minHeight = "";
-        };
         if (typeof IntersectionObserver === "undefined") {
-            pages.forEach(renderPage);
+            this.pages.forEach(page => this.renderPage(page));
             return;
         }
         const observer = new IntersectionObserver(entries => {
             for (const entry of entries.filter(x => x.isIntersecting)) {
                 observer.unobserve(entry.target);
-                renderPage(entry.target as HTMLElement);
+                this.renderPage(entry.target as HTMLElement);
             }
         }, { rootMargin: `${pageHeight}px` });
-        pages.forEach(page => observer.observe(page));
+        this.pages.forEach(page => observer.observe(page));
         this.pageObserver = observer;
+    }
+
+    private renderPage(page: HTMLElement): void {
+        if (!this.toolkit || page.firstChild) {
+            return;
+        }
+        page.innerHTML = this.toolkit.renderToSVG(Number(page.dataset.page));
+        page.style.minHeight = "";
+        this.highlightPlayingNotes();
+    }
+
+    /** highlights the playing notes, it is called whenever the player sends its position */
+    setPosition(position: number, follow: boolean): void {
+        if (position === this.position) {
+            return;
+        }
+        const step = position - this.position;
+        // short notes between two positions are shown too
+        const from = step > 0 && step <= maxPositionStep ? this.position : position;
+        this.position = position;
+        this.playingNotes = this.findPlayingNotes(from, position);
+        this.highlightPlayingNotes();
+        if (follow && position > 0) {
+            this.scrollToPosition();
+        }
+    }
+
+    /** the notes sounding at the position and those which began after `from` */
+    private findPlayingNotes(from: number, position: number): WrittenNote[] {
+        if (position <= 0) {
+            return [];
+        }
+        return this.notes.filter(x => x.start <= position && (x.end > position || x.start > from));
+    }
+
+    private findNoteElement(note: WrittenNote): Element | null {
+        return this.container && this.container.querySelector(`[id="${note.id}"]`);
+    }
+
+    private highlightPlayingNotes(): void {
+        const elements = new Set(this.playingNotes.map(x => this.findNoteElement(x)));
+        for (const element of Array.from(this.container?.querySelectorAll(`.${playingClass}`) || [])) {
+            if (!elements.has(element)) {
+                element.classList.remove(playingClass);
+            }
+        }
+        elements.forEach(x => x?.classList.add(playingClass));
+    }
+
+    /** scrolls to the current system if it is not visible */
+    private scrollToPosition(): void {
+        const note = _.findLast(this.notes, x => x.start <= this.position);
+        if (!note || !this.toolkit) {
+            return;
+        }
+        const page = this.pages[this.toolkit.getPageWithElement(note.id) - 1];
+        if (!page) {
+            return;
+        }
+        this.renderPage(page);
+        const system = this.findNoteElement(note)?.closest("g.system");
+        if (!system) {
+            return;
+        }
+        const scrollView = document.documentElement;
+        const { top, bottom } = system.getBoundingClientRect();
+        const isVisible = top >= topOffset - 1 && bottom <= scrollView.clientHeight;
+        if (!isVisible) {
+            scrollView.scrollTop += top - topOffset;
+        }
+    }
+
+    private resetScore(): void {
+        this.toolkit = null;
+        this.pages = [];
+        this.notes = [];
+        this.playingNotes = [];
     }
 
     /** the line breaks depend on the width */
@@ -132,6 +219,7 @@ export class ScoreView extends AView {
 
     private showMessage(text: string): void {
         this.pageObserver?.disconnect();
+        this.resetScore();
         if (this.container) {
             this.container.textContent = text;
         }

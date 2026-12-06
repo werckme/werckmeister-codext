@@ -5,6 +5,21 @@ import { Chord, createVoices, layoutVoice, Segment, unitsPerQuarter } from "./rh
 import { Clef } from "./scoreCues";
 import { createScoreModel, Measure, ScoreModel, ScoreNote, ScoreTrack, tolerance } from "./scoreModel";
 
+/** a note as written in the score, notes divided by ties have one for every part */
+export interface WrittenNote {
+    /** the id in the musicxml and the svg */
+    id: string;
+    /** in quarters */
+    start: number;
+    end: number;
+}
+
+export interface Score {
+    musicXml: string;
+    /** ordered by start */
+    notes: WrittenNote[];
+}
+
 const typeNames: [number, string][] = [
     [4, "whole"], [2, "half"], [1, "quarter"], [1 / 2, "eighth"], [1 / 4, "16th"],
     [1 / 8, "32nd"], [1 / 16, "64th"], [1 / 32, "128th"], [1 / 64, "256th"],
@@ -129,7 +144,8 @@ function accidentalsOf(voices: Segment[][], measureStart: number, fifths: number
 const pitchXml = ({ step, alter, octave }: WrittenPitch) =>
     `<pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ""}<octave>${octave}</octave></pitch>`;
 
-function measureXml(track: ScoreTrack, measure: Measure, voices: Segment[][], ties: Ties): string {
+/** adds the written notes to `writtenNotes` */
+function measureXml(track: ScoreTrack, measure: Measure, voices: Segment[][], ties: Ties, writtenNotes: WrittenNote[]): string {
     const length = Math.round(measure.length * 64) * unitsPerQuarter / 64;
     const usedVoices = voices.filter(x => x.length > 0);
     if (usedVoices.length === 0) {
@@ -161,13 +177,17 @@ function measureXml(track: ScoreTrack, measure: Measure, voices: Segment[][], ti
             }
             const tie = ties.next(chord);
             const beam = beams.get(segment);
+            const start = measure.start + segment.start / unitsPerQuarter;
+            const end = start + segment.duration / unitsPerQuarter;
             chord.notes.forEach((note, noteIndex) => {
+                const id = `${note.id}${tie.part > 1 ? `-part${tie.part}` : ""}`;
+                writtenNotes.push({ id, start, end });
                 const drum = track.isDrums ? drumNoteOf(note.pitch) : null;
                 const accidental = accidentals.get(segment)?.get(note);
                 const notations = (tie.stop ? `<tied type="stop"/>` : "") + (tie.start ? `<tied type="start"/>` : "")
                     + (noteIndex === 0 ? tupletNotation : "");
                 xml.push([
-                    `<note id="${note.id}${tie.part > 1 ? `-part${tie.part}` : ""}">`,
+                    `<note id="${id}">`,
                     noteIndex > 0 ? "<chord/>" : "",
                     drum
                         ? `<unpitched><display-step>${drum.step}</display-step><display-octave>${drum.octave}</display-octave></unpitched>`
@@ -189,25 +209,27 @@ function measureXml(track: ScoreTrack, measure: Measure, voices: Segment[][], ti
     return xml.join("");
 }
 
-function partXml(track: ScoreTrack, measures: Measure[]): string {
+function partXml(track: ScoreTrack, measures: Measure[], writtenNotes: WrittenNote[]): string {
     const voices = createVoices(track.notes);
     const layout = measures.map(measure => voices.map(voice => layoutVoice(voice, measure)));
     const ties = new Ties(layout.flat(2));
     const xml = measures.map((measure, i) => `<measure number="${i + 1}">`
         + attributesOf(track, measure, measures[i - 1])
-        + measureXml(track, measure, layout[i], ties)
+        + measureXml(track, measure, layout[i], ties, writtenNotes)
         + "</measure>");
     return `<part id="P${track.index}">\n${xml.join("\n")}\n</part>`;
 }
 
-export function scoreToMusicXml({ tracks, measures }: ScoreModel): string {
+export function createScore({ tracks, measures }: ScoreModel): Score {
+    const notes: WrittenNote[] = [];
     const parts = tracks.map(x => `<score-part id="P${x.index}"><part-name>${_.escape(x.name)}</part-name></score-part>`);
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0">\n<part-list>${parts.join("")}</part-list>\n`
-        + `${tracks.map(x => partXml(x, measures)).join("\n")}\n</score-partwise>`;
+    const musicXml = `<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="4.0">\n<part-list>${parts.join("")}</part-list>\n`
+        + `${tracks.map(x => partXml(x, measures, notes)).join("\n")}\n</score-partwise>`;
+    return { musicXml, notes: _.sortBy(notes, x => x.start) };
 }
 
 /** null if there are no notes to show */
-export function midiToMusicXml(midifile: DebugMidiFile, isTrackVisible?: (trackIndex: number) => boolean): string | null {
+export function midiToScore(midifile: DebugMidiFile, isTrackVisible?: (trackIndex: number) => boolean): Score | null {
     const model = createScoreModel(midifile, isTrackVisible);
-    return model.tracks.length > 0 ? scoreToMusicXml(model) : null;
+    return model.tracks.length > 0 ? createScore(model) : null;
 }
