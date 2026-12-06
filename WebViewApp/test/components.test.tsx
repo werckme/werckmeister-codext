@@ -281,6 +281,34 @@ describe("DebuggerComponent", () => {
         assert.ok(!element.classList.contains("highlighted"));
     });
 
+    it("zoom sliders of the piano roll", () => {
+        const dbg = mountDebugger();
+        compiled(dbg);
+        const { element } = firstNote(dbg);
+        const viewElement = query("#debugger-view");
+        const zoom = () => ["x", "y"].map(axis => viewElement.style.getPropertyValue(`--wm-zoom-${axis}`));
+        assert.ok(element.style.left.includes("var(--wm-zoom-x, 1)"));
+
+        changeValue(query<HTMLInputElement>("#view-zoom-ctrl .zoom-x"), "1");
+        changeValue(query<HTMLInputElement>("#view-zoom-ctrl .zoom-y"), "-1");
+        assert.deepStrictEqual(zoom(), ["2", "0.5"]);
+        assert.ok(element.isConnected, "zooming does not render again");
+
+        changeValue(query<HTMLInputElement>("#view-zoom-ctrl .zoom-x"), "-2");
+        assert.ok(viewElement.classList.contains("grid-every-4"));
+
+        // the zoom is kept when the view is switched
+        changeValue(query<HTMLSelectElement>("#view-switch-ctrl"), "listview");
+        changeValue(query<HTMLSelectElement>("#view-switch-ctrl"), "pianorollview");
+        assert.deepStrictEqual(zoom(), ["0.25", "0.5"]);
+
+        act(() => {
+            query("#view-zoom-ctrl .zoom-x").dispatchEvent(new modernWindow.MouseEvent("dblclick", { bubbles: true }));
+        });
+        assert.deepStrictEqual(zoom(), ["1", "0.5"]);
+        assert.ok(!viewElement.classList.contains("grid-every-4"));
+    });
+
     it("list view and search", () => {
         const dbg = mountDebugger();
         compiled(dbg);

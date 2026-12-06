@@ -1,5 +1,6 @@
 import React from "react";
 import { WmMidiFileDebugger, AView, DebugMidiFile } from "../../midiDebugger";
+import { PianoRollView } from "../../midiDebugger/views/PianoRollView";
 import { Base64Binary } from "../shared/Base64Binary";
 import { DebugSymbol, NavigateTo } from "./messages";
 
@@ -28,6 +29,9 @@ interface MidiViewState {
     viewType: string;
     searchResultMaxFound: number | string;
     searchResultIndex: number | null;
+    /** slider positions, the zoom factor is 2^value */
+    zoomX: number;
+    zoomY: number;
 }
 
 /** the original label of an event element, before the pitch alias was added */
@@ -50,7 +54,9 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
         this.state = {
             viewType: viewTypes.Piano,
             searchResultMaxFound: "",
-            searchResultIndex: null
+            searchResultIndex: null,
+            zoomX: 0,
+            zoomY: 0
         };
         this.midiView = document.querySelector<HTMLElement>('#debugger-view')!;
         const filterElement = document.querySelector<HTMLElement>('#filter')!;
@@ -299,7 +305,15 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
         this.navigateSearchResult(null, -1);
     }
 
+    setZoom(zoomX: number, zoomY: number) {
+        this.setState({ zoomX, zoomY });
+        if (this.view instanceof PianoRollView) {
+            this.view.setZoom(2 ** zoomX, 2 ** zoomY);
+        }
+    }
+
     render() {
+        const { zoomX, zoomY } = this.state;
         return (
             <div className={this.state.viewType.toLowerCase() + ' midiview-top'}>
                 <div id="view-search-ctrl">
@@ -309,6 +323,16 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
                     }</span>
                     <button onClick={this.prevSearchResult.bind(this)}>▲</button>
                     <button onClick={this.gotoNextSearchResult.bind(this)}>▼</button>
+                </div>
+                <div id="view-zoom-ctrl">
+                    <input type="range" className="zoom-x" min="-5" max="3" step="0.05" value={zoomX}
+                        title="horizontal zoom (double click: reset)"
+                        onChange={ev => this.setZoom(Number(ev.target.value), zoomY)}
+                        onDoubleClick={() => this.setZoom(0, zoomY)}></input>
+                    <input type="range" className="zoom-y" min="-2" max="2" step="0.05" value={zoomY}
+                        title="vertical zoom (double click: reset)"
+                        onChange={ev => this.setZoom(zoomX, Number(ev.target.value))}
+                        onDoubleClick={() => this.setZoom(zoomX, 0)}></input>
                 </div>
             </div>
         );

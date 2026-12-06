@@ -23,6 +23,11 @@ export const styles = `
     background: rgba(0, 0, 0, 0.1);
 }
 
+.grid-every-4 .grid-element:not(:nth-child(4n + 1)),
+.grid-every-16 .grid-element:not(:nth-child(16n + 1)) {
+    display: none;
+}
+
 .track + .track {
     position: relative;
     border-top: 2px solid black;
@@ -56,7 +61,7 @@ export const styles = `
     justify-content: center;
     flex-direction: column;
     position: relative;
-    height: 25px;
+    height: calc(25px * var(--wm-zoom-y, 1));
     border-bottom: 1px dashed rgba(0, 0, 0, 0.2);
 }
 
@@ -66,7 +71,7 @@ export const styles = `
     position: absolute;
     background-color: red;
     border: 1px solid black;
-    height: 13px;
+    height: calc(13px * var(--wm-zoom-y, 1));
     padding: 0px 0;
     cursor: default;
 }

@@ -22,6 +22,17 @@ interface Track {
     pitches: PitchGroup[];
 }
 
+/** the grid is thinned out if a quarter is narrower than this, so the labels do not overlap */
+const minGridDistance = 35;
+
+/** sets a horizontal size or position, it follows the zoom without rendering again (see `setZoom`) */
+function setZoomableX(element: HTMLElement, property: "left" | "width", px: number): void {
+    if (!isFinite(px)) { // no notes
+        return;
+    }
+    element.style[property] = `calc(${px}px * var(--wm-zoom-x, 1))`;
+}
+
 /**
  * Shows the notes of every track as a piano roll, one row per pitch.
  */
@@ -38,6 +49,32 @@ export class PianoRollView extends AView {
         this.clear();
         this.ppq = midifile.header.getTicksPerBeat();
         this.render(midifile);
+    }
+
+    /**
+     * Zooms by css variables. They are set on the parent element, so the zoom survives
+     * rendering and switching the view. The center of the window stays where it is.
+     */
+    setZoom(x: number, y: number): void {
+        const scrollView = document.documentElement;
+        const centerX = scrollView.clientWidth / 2;
+        const centerY = scrollView.clientHeight / 2;
+        const before = this.eventList?.getBoundingClientRect();
+        this.element.style.setProperty("--wm-zoom-x", String(x));
+        this.element.style.setProperty("--wm-zoom-y", String(y));
+        const quarterWidth = this.xscale * x;
+        this.element.classList.toggle("grid-every-4", quarterWidth < minGridDistance && quarterWidth * 4 >= minGridDistance);
+        this.element.classList.toggle("grid-every-16", quarterWidth * 4 < minGridDistance);
+        if (!this.eventList || !before) {
+            return;
+        }
+        this.updateGridHeight(this.eventList);
+        const after = this.eventList.getBoundingClientRect();
+        if (!before.width || !before.height) {
+            return;
+        }
+        scrollView.scrollLeft += after.left - centerX + (centerX - before.left) * after.width / before.width;
+        scrollView.scrollTop += after.top - centerY + (centerY - before.top) * after.height / before.height;
     }
 
     /** not supported by the piano roll */
@@ -64,8 +101,8 @@ export class PianoRollView extends AView {
     private createEventElement(classes: string[], left: number, width: number, text: string): HTMLElement {
         const eventElement = document.createElement("div");
         eventElement.classList.add("event", ...classes);
-        eventElement.style.width = `${width * this.xscale}px`;
-        eventElement.style.left = `${left * this.xscale}px`;
+        setZoomableX(eventElement, "width", width * this.xscale);
+        setZoomableX(eventElement, "left", left * this.xscale);
         const textElement = document.createElement("span");
         eventElement.title = text;
         textElement.textContent = text;
@@ -137,12 +174,12 @@ export class PianoRollView extends AView {
                 .map(x => x.container);
             for (const pitchGroupElement of pitchGroupElements) {
                 pitchGroupElement.classList.add("pitch-group-hasvalue");
-                pitchGroupElement.style.width = `${this.maxWidth}px`;
+                setZoomableX(pitchGroupElement, "width", this.maxWidth);
             }
             if (pitchGroupElements.length === 0) {
                 track.container.classList.add("track-empty");
             }
-            track.container.style.width = `${this.maxWidth}px`;
+            setZoomableX(track.container, "width", this.maxWidth);
         }
     }
 
@@ -154,7 +191,7 @@ export class PianoRollView extends AView {
         canvas.style.top = "0px";
         canvas.classList.add("grid-style");
         container.appendChild(canvas);
-        container.style.width = `${this.maxWidth}px`;
+        setZoomableX(container, "width", this.maxWidth);
         let x = 0;
         let quarters = 0;
         while (x < this.maxWidth) {
@@ -167,11 +204,18 @@ export class PianoRollView extends AView {
             gridLabel.style.position = "absolute";
             gridDiv.classList.add("grid-element");
             gridDiv.style.position = "absolute";
-            gridDiv.style.left = `${x}px`;
+            setZoomableX(gridDiv, "left", x);
             gridDiv.style.width = "2px";
             gridDiv.style.top = "0px";
             gridDiv.style.height = `${height + 25}px`;
             canvas.appendChild(gridDiv);
+        }
+    }
+
+    private updateGridHeight(container: HTMLElement): void {
+        const height = `${container.clientHeight + 25}px`;
+        for (const gridElement of Array.from(container.querySelectorAll<HTMLElement>(".grid-element"))) {
+            gridElement.style.height = height;
         }
     }
 

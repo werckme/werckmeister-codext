@@ -82,6 +82,11 @@ async function scenario(window: any, debuggerFactory: () => any, bytes: Uint8Arr
     return snapshots;
 }
 
+/** the legacy version has no zoom: `calc(100px * var(--wm-zoom-x, 1))` -> `100px` */
+function withoutZoom(html: string): string {
+    return html.replace(/calc\(([^ ()]+) \* var\(--wm-zoom-x, 1\)\)/g, "$1");
+}
+
 async function compare(file: string, viewType: ViewType, legacyWindow: any): Promise<void> {
     const bytes = new Uint8Array(fs.readFileSync(file));
     const expected = await scenario(legacyWindow, () => new legacyWindow.WmDbg.WmMidiFileDebugger(), bytes, viewType);
@@ -95,7 +100,7 @@ async function compare(file: string, viewType: ViewType, legacyWindow: any): Pro
     assert.strictEqual(actual.length, expected.length, "number of snapshots");
     for (let i = 0; i < expected.length; ++i) {
         assert.strictEqual(actual[i][0], expected[i][0]);
-        assert.strictEqual(actual[i][1], expected[i][1], `${path.basename(file)} (${viewType}) ${expected[i][0]}`);
+        assert.strictEqual(withoutZoom(actual[i][1]), expected[i][1], `${path.basename(file)} (${viewType}) ${expected[i][0]}`);
     }
 }
 
