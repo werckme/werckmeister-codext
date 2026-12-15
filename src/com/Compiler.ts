@@ -14,7 +14,8 @@ export enum CompilerMode {
     normal = "normal",
     json = "json",
     validate = "validate",
-    debugSymbols = "debugSymbols"
+    debugSymbols = "debugSymbols",
+    musicXml = "musicXml"
 }
 
 let _lastVersionCheckSucceed: boolean = false;
@@ -128,6 +129,7 @@ export class Compiler {
 
     private _execute(cmd:string, args: string[], callback: (err:any, stdout: any, stderr: any)=>void): ChildProcess {
         const newProcess = spawn(cmd, args);
+        newProcess.stdout.setEncoding('utf8'); // a multibyte character may be split into two chunks
         let stdout = "";
         let stderr = "";
         newProcess.stdout.on('data', (data) => {
@@ -193,6 +195,9 @@ export class Compiler {
         ];
         if(params.mode) {
             options.push(`--mode=${params.mode.toString()}`);
+        }
+        if (params.mode === CompilerMode.musicXml && !params.output) {
+            options.push('--nofile'); // write to stdout
         }
         if (params.output) {
             options.push(`--output=${params.output}`);

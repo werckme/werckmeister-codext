@@ -36,7 +36,7 @@ function setZoomableX(element: HTMLElement, property: "left" | "width", px: numb
 /**
  * Shows the notes of every track as a piano roll, one row per pitch.
  */
-export class PianoRollView extends AView {
+export class PianoRollView extends AView<DebugMidiFile> {
     ppq = 0;
     eventList: HTMLElement | null = null;
     cueContainer: HTMLElement | null = null;

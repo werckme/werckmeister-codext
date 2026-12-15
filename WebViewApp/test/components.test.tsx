@@ -234,7 +234,7 @@ describe("DebuggerComponent", () => {
 
     it("shows a message until midi data is available", () => {
         mountDebugger();
-        assert.deepStrictEqual(sentMessages, [{ command: "debuggerview-ready" }]);
+        assert.deepStrictEqual(sentMessages, [{ command: "debuggerview-ready" }, { command: "request-data", dataType: "midi" }]);
         query(".error-message");
     });
 
@@ -307,6 +307,29 @@ describe("DebuggerComponent", () => {
         });
         assert.deepStrictEqual(zoom(), ["1", "0.5"]);
         assert.ok(!viewElement.classList.contains("grid-every-4"));
+    });
+
+    it("requests the data of the current view", () => {
+        const dbg = mountDebugger();
+        compiled(dbg);
+        const requests = () => sentMessages.filter(x => x.command === "request-data").map(x => x.dataType);
+        changeValue(query<HTMLSelectElement>("#view-switch-ctrl"), "scoreview");
+        assert.deepStrictEqual(requests(), ["midi", "musicXml"]);
+        assert.strictEqual(query(".error-message").textContent, "Loading score ...");
+        assert.strictEqual(document.querySelector("#filter input"), null);
+
+        send(dbg, { musicXmlError: "unknown mode" });
+        assert.strictEqual(query(".error-message").textContent, "unknown mode");
+        send(dbg, { musicXml: "<score-partwise/>", sheetName: "b.sheet" });
+        assert.strictEqual(document.querySelector(".error-message"), null);
+        assert.ok(query("#debugger-view .score-view"));
+
+        send(dbg, { sheetChanged: true });
+        assert.deepStrictEqual(requests(), ["midi", "musicXml", "musicXml"]);
+        changeValue(query<HTMLSelectElement>("#view-switch-ctrl"), "listview");
+        assert.deepStrictEqual(requests(), ["midi", "musicXml", "musicXml", "midi"]);
+        assert.ok(document.querySelectorAll("#debugger-view .wm-dbg-listview tbody tr").length > 0);
+        assert.ok(query("#filter input"));
     });
 
     it("list view and search", () => {

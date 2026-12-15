@@ -13,8 +13,9 @@ export interface EventIndices {
  * Base class of the views. Keeps the mapping from a midi event (track index, event index)
  * to the DOM element rendered for it, this is used to map the werckmeister debug symbols
  * (trackId, eventId) to the view and back.
+ * `TData` is the data shown by the view.
  */
-export abstract class AView {
+export abstract class AView<TData = any> {
     /**
      * [ // tracks
      *      [ // events
@@ -97,9 +98,9 @@ export abstract class AView {
     setPosition(_position: number, _follow: boolean): void {
     }
 
-    /** clears the view and renders the midi file */
-    abstract update(midifile: DebugMidiFile): void;
-    abstract render(midifile: DebugMidiFile): void;
+    /** clears the view and renders the data */
+    abstract update(data: TData): void;
+    abstract render(data: TData): void;
     abstract search(term: string): void;
     abstract clearSearch(): void;
     protected abstract updateEventLabelImpl(element: HTMLElement, htmlText: string): void;

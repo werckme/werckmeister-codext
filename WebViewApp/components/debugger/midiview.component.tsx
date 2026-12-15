@@ -21,6 +21,8 @@ export interface MidiViewProps {
     debugSymbols: DebugSymbol[] | null;
     /** the midi file, base64 encoded */
     midiData: string | null;
+    /** the data of the score view */
+    musicXml: string | null;
     onMidiFile?: (midifile: DebugMidiFile | null) => void;
     onGoToEventSource?: (debugSymbol: DebugSymbol) => void;
     onError?: (error: unknown) => void;
@@ -89,6 +91,12 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
                 this.switchToPianoRollView();
             }
             this.updateDebugSymbols(this.props.debugSymbols);
+        }
+        if (prevProps.musicXml !== this.props.musicXml && this.props.musicXml) {
+            this.dbgMidi.setMusicXml(this.props.musicXml);
+            if (this.viewType === viewTypes.Score) {
+                this.dbgMidi.update();
+            }
         }
         if (prevProps.midiData === this.props.midiData) {
             return;
@@ -221,7 +229,9 @@ export class MidiViewComponent extends React.Component<MidiViewProps, MidiViewSt
         const midiBuffer = Base64Binary.decodeArrayBuffer(this.props.midiData);
         try {
             this.dbgMidi.setMidiFile(midiBuffer);
-            this.dbgMidi.update();
+            if (this.viewType !== viewTypes.Score) {
+                this.dbgMidi.update();
+            }
         } catch (ex) {
             console.error(ex);
             if (this.props.onError) {

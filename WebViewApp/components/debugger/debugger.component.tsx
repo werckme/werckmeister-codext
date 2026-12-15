@@ -3,7 +3,7 @@ import MIDIFile from "midifile";
 import { TransportComponent } from "../shared/transport/transport.component";
 import { BaseComponent } from "../shared/base/base.component";
 import { MidiViewComponent } from "./midiview.component";
-import { CompileResult, DebuggerMessage, DebugSymbol } from "./messages";
+import { CompileResult, DataType, DebuggerMessage, DebugSymbol } from "./messages";
 
 const MsgMissingMidiData = <div>
     No MIDI data available for this sheet.
@@ -15,6 +15,8 @@ interface DebuggerState {
     /** in ticks */
     duration: number;
     midiData: string | null;
+    musicXml: string | null;
+    musicXmlError: string | null;
     sheetPath: string;
     sheetName: string;
     ppq: number;
@@ -37,6 +39,8 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
             playerState: "",
             duration: 0,
             midiData: null,
+            musicXml: null,
+            musicXmlError: null,
             sheetPath: "",
             sheetName: "",
             ppq: 0,
@@ -52,6 +56,13 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
 
     componentDidMount() {
         this.sendMessageToHost("debuggerview-ready");
+        this.requestData(this.state.selectedView);
+    }
+
+    /** asks the host for the data the view needs */
+    requestData(selectedView: string) {
+        const dataType: DataType = selectedView === "scoreview" ? "musicXml" : "midi";
+        this.sendMessageToHost("request-data", { dataType });
     }
 
     handleMessage(message: DebuggerMessage) {
@@ -71,6 +82,20 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
                 sheetPath: message.sheetPath || "",
                 sheetName: message.sheetName || ""
             });
+        }
+        if (message.musicXml) {
+            this.setState({
+                musicXml: message.musicXml,
+                musicXmlError: null,
+                sheetPath: message.sheetPath || "",
+                sheetName: message.sheetName || ""
+            });
+        }
+        if (message.musicXmlError) {
+            this.setState({ musicXmlError: message.musicXmlError });
+        }
+        if (message.sheetChanged) {
+            this.requestData(this.state.selectedView);
         }
         if (message.debugSymbols) {
             this.setState({ debugSymbols: message.debugSymbols });
@@ -134,6 +159,7 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
 
     onViewChange(ev: React.ChangeEvent<HTMLSelectElement>) {
         this.setState({ selectedView: ev.target.value });
+        this.requestData(ev.target.value);
     }
 
     onGoToEventSource(eventInfo: DebugSymbol) {
@@ -146,8 +172,16 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
         this.setState({ midiViewError: ex });
     }
 
+    renderMessage() {
+        const { selectedView, musicXml, musicXmlError, midiData, midiViewError } = this.state;
+        if (selectedView === "scoreview") {
+            // after an error the last score stays visible
+            return musicXml ? <span></span> : <div className="error-message">{musicXmlError || "Loading score ..."}</div>;
+        }
+        return (!midiData || midiViewError) ? <div className="error-message">{MsgMissingMidiData}</div> : <span></span>;
+    }
+
     render() {
-        const message = (!this.state.midiData || this.state.midiViewError) ? <div className="error-message">{MsgMissingMidiData}</div> : <span></span>;
         return (
             <div>
                 <TransportComponent
@@ -159,7 +193,7 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
                     followTransportChange={(v) => this.setState({ isFollowTransport: v })}>
                 </TransportComponent>
                 <h2> {this.state.sheetName} </h2>
-                {message}
+                {this.renderMessage()}
                 <select value={this.state.selectedView} id="view-switch-ctrl" onChange={(ev) => this.onViewChange(ev)}>
                     <option value="pianorollview">Piano Roll</option>
                     <option value="listview">MIDI Event List</option>
@@ -169,6 +203,7 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
                     viewType={this.state.selectedView}
                     debugSymbols={this.state.debugSymbols}
                     midiData={this.state.midiData}
+                    musicXml={this.state.musicXml}
                     onMidiFile={(x) => this.onMidiFile(x)}
                     ref={el => { this.midiViewComponent = el; }}
                     onGoToEventSource={evInfo => this.onGoToEventSource(evInfo)}

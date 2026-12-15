@@ -37,7 +37,15 @@ export interface NavigateTo {
     sourceId?: number;
 }
 
+/** the data a view needs, requested by the command "request-data" */
+export type DataType = "midi" | "musicXml";
+
 export interface DebuggerMessage {
+    /** the data is outdated, the view has to request it again */
+    sheetChanged?: boolean;
+    /** answer to a "musicXml" request, "midi" is answered by `compiled` and `debugSymbols` */
+    musicXml?: string;
+    musicXmlError?: string;
     sheetTime?: number;
     playerState?: { newState: string };
     duration?: number;

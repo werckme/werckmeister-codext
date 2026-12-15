@@ -1,8 +1,16 @@
 import _ from "lodash";
 import { CheckboxFilterGroup } from "../CheckboxFilterGroup";
-import { midiToScore, WrittenNote } from "../score/musicXml";
 import { loadVerovio, VerovioToolkit } from "../score/verovio";
-import { AView, DebugMidiFile } from "./AView";
+import { AView } from "./AView";
+
+/** a note as written in the score, notes divided by ties have one for every part */
+interface WrittenNote {
+    /** the id in the musicxml and the svg */
+    id: string;
+    /** in quarters */
+    start: number;
+    end: number;
+}
 
 /** size of the notation in percent */
 const scale = 40;
@@ -16,15 +24,15 @@ const playingClass = "playing";
 const maxPositionStep = 2;
 
 /**
- * Shows the notes as score, engraved by verovio. The ids of the svg notes contain
- * the track and event indices (see `ScoreNote`).
+ * Shows the MusicXML of the werckmeister compiler, engraved by verovio.
  */
-export class ScoreView extends AView {
+export class ScoreView extends AView<string> {
     private container: HTMLElement | null = null;
     private pageObserver: IntersectionObserver | null = null;
     private resizeObserver: ResizeObserver | null = null;
     private toolkit: VerovioToolkit | null = null;
     private pages: HTMLElement[] = [];
+    /** TODO: the compiler writes no note ids, without them the playing notes can not be highlighted */
     private notes: WrittenNote[] = [];
     private position = 0;
     private playingNotes: WrittenNote[] = [];
@@ -45,33 +53,28 @@ export class ScoreView extends AView {
         super.clear();
     }
 
-    update(midifile: DebugMidiFile): void {
+    update(musicXml: string): void {
         this.clear();
-        this.render(midifile);
+        this.render(musicXml);
     }
 
-    render(midifile: DebugMidiFile): void {
-        this.renderAsync(midifile).catch(ex => {
+    render(musicXml: string): void {
+        this.renderAsync(musicXml).catch(ex => {
             console.error(ex);
             this.showMessage("The score could not be rendered.");
         });
     }
 
-    async renderAsync(midifile: DebugMidiFile): Promise<void> {
+    async renderAsync(musicXml: string): Promise<void> {
         const renderId = ++this.renderId;
         this.beginRender();
         if (!this.container) {
             this.container = document.createElement("div");
             this.container.className = "score-view";
             this.element.appendChild(this.container);
-            this.renderOnResize(this.container, midifile);
+            this.renderOnResize(this.container, musicXml);
         }
         const container = this.container;
-        const score = midiToScore(midifile, trackIndex => this.isTrackVisible(trackIndex));
-        if (!score) {
-            this.showMessage("No notes to show.");
-            return;
-        }
         const toolkit = await this.getToolkit();
         if (renderId !== this.renderId) {
             return;
@@ -86,11 +89,10 @@ export class ScoreView extends AView {
             header: "none",
             footer: "none",
         });
-        if (!toolkit.loadData(score.musicXml)) {
+        if (!toolkit.loadData(musicXml)) {
             throw new Error("verovio could not read the score");
         }
         this.toolkit = toolkit;
-        this.notes = score.notes;
         this.playingNotes = this.findPlayingNotes(this.position, this.position);
         this.renderPages(container, toolkit);
         this.endRender();
@@ -200,7 +202,7 @@ export class ScoreView extends AView {
     }
 
     /** the line breaks depend on the width */
-    private renderOnResize(container: HTMLElement, midifile: DebugMidiFile): void {
+    private renderOnResize(container: HTMLElement, musicXml: string): void {
         if (typeof ResizeObserver === "undefined") {
             return;
         }
@@ -211,7 +213,7 @@ export class ScoreView extends AView {
                 return;
             }
             width = container.clientWidth;
-            this.render(midifile);
+            this.render(musicXml);
         }, 300);
         this.resizeObserver = new ResizeObserver(onResize);
         this.resizeObserver.observe(container);

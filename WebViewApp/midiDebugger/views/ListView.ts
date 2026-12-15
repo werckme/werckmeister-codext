@@ -10,7 +10,7 @@ const foundBySearch = "found-by-search";
 /**
  * Shows all events as a table: track, time, channel, type and data.
  */
-export class ListView extends AView {
+export class ListView extends AView<DebugMidiFile> {
     ppq = 0;
     eventList: HTMLTableElement | null = null;
     quarters = 0;

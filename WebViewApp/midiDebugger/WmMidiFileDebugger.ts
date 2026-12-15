@@ -26,6 +26,8 @@ export class WmMidiFileDebugger {
     filterParent: HTMLElement | null = null;
     onFilterUpdated: () => void = () => { };
     midifile: DebugMidiFile | null = null;
+    /** the data of the score view, all other views show the midi file */
+    musicXml: string | null = null;
     views: AView[] = [];
 
     constructor() {
@@ -37,6 +39,10 @@ export class WmMidiFileDebugger {
         const midifile = new MIDIFile(arrayBuffer) as DebugMidiFile;
         midifile.trackNames = getTracks(midifile);
         this.midifile = midifile;
+    }
+
+    setMusicXml(musicXml: string): void {
+        this.musicXml = musicXml;
     }
 
     addListView(element: HTMLElement): void {
@@ -62,19 +68,28 @@ export class WmMidiFileDebugger {
         this.filterParent = element;
     }
 
+    /** views without data stay empty */
     update(): void {
-        const midifile = this.requireMidiFile();
         for (const view of this.views) {
-            view.update(midifile);
+            const data = this.dataOf(view);
+            if (data) {
+                view.update(data);
+            }
         }
         this.updateFilter();
     }
 
     renderViews(): void {
-        const midifile = this.requireMidiFile();
         for (const view of this.views) {
-            view.render(midifile);
+            const data = this.dataOf(view);
+            if (data) {
+                view.render(data);
+            }
         }
+    }
+
+    private dataOf(view: AView): DebugMidiFile | string | null {
+        return view instanceof ScoreView ? this.musicXml : this.midifile;
     }
 
     /** (re)creates the track checkboxes, the selection is kept as long as the tracks are the same */
@@ -84,7 +99,11 @@ export class WmMidiFileDebugger {
         }
         const element = this.filterParent;
         element.innerHTML = "";
-        const filterItems: CheckboxItem[] = this.requireMidiFile().trackNames
+        // the tracks of the score can not be filtered yet
+        if (!this.midifile || this.views.some(view => view instanceof ScoreView)) {
+            return;
+        }
+        const filterItems: CheckboxItem[] = this.midifile.trackNames
             .map((name, idx) => ({ name: `${name}(${idx})`, value: idx, class_: `wm-dbg-track-${idx}` }));
         if (!this.trackFilterElement || !_.isEqual(filterItems, this.filterItems)) {
             this.filterItems = filterItems;
@@ -107,12 +126,5 @@ export class WmMidiFileDebugger {
         for (const view of this.views) {
             view.clearSearch();
         }
-    }
-
-    private requireMidiFile(): DebugMidiFile {
-        if (!this.midifile) {
-            throw new Error("no midi file set, call setMidiFile() first");
-        }
-        return this.midifile;
     }
 }

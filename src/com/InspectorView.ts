@@ -19,6 +19,9 @@ const UpdateIfThisExtension:string[] = [
 const ViewTitle = "Werckmeister Inspector";
 const TitleUpdaterIntervalMillis = 500;
 
+/** the kinds of data a view can request */
+type InspectorDataType = 'midi' | 'musicXml';
+
 const openedViews:InspectorView[] = [];
 function registerInspector(inspector: InspectorView) {
 	openedViews.push(inspector);
@@ -54,6 +57,10 @@ export class InspectorView extends AWebView {
 	viewReady: Promise<void>;
 	viewInitialRendered: Promise<void>;
 	titleUpdater: NodeJS.Timeout|null = null;
+	/** the sheet shown by the inspector */
+	private sheetPath: string|null = null;
+	private isInitialRendered = false;
+	private lastRequestId = 0;
 	constructor(context: vscode.ExtensionContext) {
 		super(context);
 		registerInspector(this);
@@ -67,17 +74,8 @@ export class InspectorView extends AWebView {
 			this.onViewInitialRendered = resolve;
 		})
 		if (vscode.window.activeTextEditor) {
-			const currentDocumentPath = vscode.window.activeTextEditor.document.fileName;
-			this.viewReady.then(async () => {
-				const hasErrors = await this.checkForErrors(currentDocumentPath);
-				if (!hasErrors) {
-					await this.compileAndUpdate(currentDocumentPath);
-					this.currentPanel!.webview.postMessage({
-						playerState: {newState: PlayerState[getPlayer().state]}
-					});
-					this.onViewInitialRendered();
-				}
-			})
+			// the view requests its data when it is ready
+			this.sheetPath = this.getSheetPathOf(vscode.window.activeTextEditor.document.fileName);
 		}
 	}
 
@@ -134,44 +132,85 @@ export class InspectorView extends AWebView {
         return this.compile(sheetPath, CompilerMode.debugSymbols);
 	}
 
-	private async sendCompileResult(sheetPath: string, compileResult: any) {
+	private postMessage(message: any) {
 		if (!this.currentPanel) {
 			return;
 		}
-		const sheetName = path.basename(sheetPath);
-		this.currentPanel.webview.postMessage({compiled: compileResult, sheetPath, sheetName});
+		this.currentPanel.webview.postMessage(message);
 	}
 
-	private async sendDebugSymbols(sheetPath: string, debugSymbols: any) {
-		if (!this.currentPanel) {
-			return;
+	/** the sheet to compile if the given document is shown or was changed, null if it is not relevant */
+	private getSheetPathOf(documentPath: string|undefined): string|null {
+		if (!documentPath) {
+			return null;
 		}
-		this.currentPanel.webview.postMessage({debugSymbols: debugSymbols, sheetPath});
+		const fileExt = path.extname(documentPath);
+		if (UpdateIfThisExtension.includes(fileExt) === false) {
+			return null;
+		}
+		return fileExt === '.sheet' ? documentPath : getSheetHistory().lastVisitedSheetFile || null;
 	}
 
-
-	async compileAndUpdate(sheetPath: string|undefined) {
+	/** tells the view that its data is outdated, it answers with a data request */
+	private notifySheetChanged(documentPath: string|undefined) {
+		const sheetPath = this.getSheetPathOf(documentPath);
 		if (!sheetPath) {
 			return;
 		}
-		const fileExt = path.extname(sheetPath);
-		if (UpdateIfThisExtension.includes(fileExt) === false) {
+		this.sheetPath = sheetPath;
+		this.postMessage({sheetChanged: true});
+	}
+
+	/** the current view needs data: compiles the sheet and sends the requested kind of data */
+	private async onDataRequested(dataType: InspectorDataType) {
+		const sheetPath = this.sheetPath;
+		if (!sheetPath) {
 			return;
 		}
-		if (fileExt !== '.sheet') {
-			const history = getSheetHistory();
-			sheetPath = history.lastVisitedSheetFile;
-			if (!sheetPath) {
-				return;
+		if (!this.isInitialRendered && await this.checkForErrors(sheetPath)) {
+			return;
+		}
+		const requestId = ++this.lastRequestId;
+		const isOutdated = () => requestId !== this.lastRequestId;
+		if (dataType === 'musicXml') {
+			await this.sendMusicXml(sheetPath, isOutdated);
+		} else {
+			await this.sendMidi(sheetPath, isOutdated);
+		}
+		if (!this.isInitialRendered) {
+			this.isInitialRendered = true;
+			this.postMessage({playerState: {newState: PlayerState[getPlayer().state]}});
+			this.onViewInitialRendered();
+		}
+	}
+
+	private async sendMidi(sheetPath: string, isOutdated: () => boolean) {
+		const sheetName = path.basename(sheetPath);
+		const compiled = await this.compile(sheetPath);
+		if (isOutdated()) {
+			return;
+		}
+		this.postMessage({compiled, sheetPath, sheetName});
+		const debugSymbols = await this.createDebugSymbols(sheetPath);
+		if (!debugSymbols || isOutdated()) {
+			return;
+		}
+		this.postMessage({debugSymbols, sheetPath});
+	}
+
+	private async sendMusicXml(sheetPath: string, isOutdated: () => boolean) {
+		const sheetName = path.basename(sheetPath);
+		try {
+			const musicXml = await new Compiler().compile(sheetPath, CompilerMode.musicXml);
+			if (!isOutdated()) {
+				this.postMessage({musicXml, sheetPath, sheetName});
+			}
+		} catch (ex) {
+			// e.g. a sheet error or a compiler without musicXml support
+			if (!isOutdated()) {
+				this.postMessage({musicXmlError: String(ex), sheetPath, sheetName});
 			}
 		}
-		const compileResult = await this.compile(sheetPath);
-		this.sendCompileResult(sheetPath, compileResult);
-		const debugSymbols = await this.createDebugSymbols(sheetPath);
-		if (!debugSymbols) {
-			return;
-		}
-		this.sendDebugSymbols(sheetPath, debugSymbols);
 	}
 
 	onPlayerStateChanged(state: PlayerState) {
@@ -181,7 +220,7 @@ export class InspectorView extends AWebView {
 		if (state===PlayerState.Playing || state==PlayerState.ConnectedToVst) {
 			this.updateSheetSourceMapAndSend();
 			const player = getPlayer();
-			this.compileAndUpdate(player.currentFile!);
+			this.notifySheetChanged(player.currentFile!);
 		}
 		if (state===PlayerState.Stopped) {
 			this.currentPanel!.title = ViewTitle;
@@ -219,7 +258,7 @@ export class InspectorView extends AWebView {
 	}
 
 	onDocumentSaved(document: vscode.TextDocument) {
-		this.compileAndUpdate(document.fileName);
+		this.notifySheetChanged(document.fileName);
 	}
 
 	registerListener() {
@@ -259,6 +298,7 @@ export class InspectorView extends AWebView {
 			case "player-play": return this.onPlayReceived(message.begin);
 			case "player-pause": return this.onPauseReceived();
 			case "debuggerview-ready": return this.onViewReady();
+			case "request-data": return this.onDataRequested(message.dataType);
 			case "goToEventSource": return this.goToEventSource(message.eventInfo);
 		}
 	}
