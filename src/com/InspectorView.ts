@@ -209,7 +209,7 @@ export class InspectorView extends AWebView {
 			}
 		} catch (ex) {
 			const musicXmlError = ex instanceof VersionMismatchException
-				? `The score view requires Werckmeister ${ex.minimumVersion} or newer. You are using version ${ex.currentVersion}.`
+				? `The Toy Score requires Werckmeister ${ex.minimumVersion} or newer. You are using version ${ex.currentVersion}.`
 				: String(ex);
 			if (!isOutdated()) {
 				this.postMessage({musicXmlError, sheetPath, sheetName});

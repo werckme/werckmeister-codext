@@ -9,6 +9,13 @@ const MsgMissingMidiData = <div>
     No MIDI data available for this sheet.
 </div>;
 
+/** the first one is the default */
+const views = [
+    { value: "pianorollview", name: "Piano Roll", description: "The notes of every track on a time line" },
+    { value: "listview", name: "MIDI Event List", description: "All MIDI events in order, searchable" },
+    { value: "scoreview", name: "Toy Score", description: "Approximate notation, not a replacement for a score writer" },
+];
+
 interface DebuggerState {
     sheetTime: number;
     playerState: string;
@@ -181,6 +188,7 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
     }
 
     render() {
+        const currentView = views.find(x => x.value === this.state.selectedView) || views[0];
         return (
             <div>
                 <TransportComponent
@@ -193,10 +201,8 @@ export class DebuggerComponent extends BaseComponent<{}, DebuggerState> {
                 </TransportComponent>
                 <h2> {this.state.sheetName} </h2>
                 {this.renderMessage()}
-                <select value={this.state.selectedView} id="view-switch-ctrl" onChange={(ev) => this.onViewChange(ev)}>
-                    <option value="pianorollview">Piano Roll</option>
-                    <option value="listview">MIDI Event List</option>
-                    <option value="scoreview">Score</option>
+                <select value={currentView.value} id="view-switch-ctrl" title={currentView.description} onChange={(ev) => this.onViewChange(ev)}>
+                    {views.map(x => <option key={x.value} value={x.value} title={x.description}>{x.name}</option>)}
                 </select>
                 <MidiViewComponent
                     viewType={this.state.selectedView}
