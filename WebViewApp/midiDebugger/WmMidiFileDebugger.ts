@@ -2,6 +2,7 @@ import _ from "lodash";
 import MIDIFile from "midifile";
 import { CheckboxFilterGroup, CheckboxItem } from "./CheckboxFilterGroup";
 import { getTracks } from "./midiHelper";
+import { removeHiddenParts } from "./score/parts";
 import { injectStyles } from "./styles";
 import { AView, DebugMidiFile } from "./views/AView";
 import { ListView } from "./views/ListView";
@@ -89,7 +90,13 @@ export class WmMidiFileDebugger {
     }
 
     private dataOf(view: AView): DebugMidiFile | string | null {
-        return view instanceof ScoreView ? this.musicXml : this.midifile;
+        if (!(view instanceof ScoreView)) {
+            return this.midifile;
+        }
+        if (!this.musicXml || !this.midifile) {
+            return this.musicXml;
+        }
+        return removeHiddenParts(this.musicXml, this.midifile.trackNames, trackIndex => this.trackFilter.isVisible(trackIndex));
     }
 
     /** (re)creates the track checkboxes, the selection is kept as long as the tracks are the same */
@@ -99,8 +106,7 @@ export class WmMidiFileDebugger {
         }
         const element = this.filterParent;
         element.innerHTML = "";
-        // the tracks of the score can not be filtered yet
-        if (!this.midifile || this.views.some(view => view instanceof ScoreView)) {
+        if (!this.midifile) {
             return;
         }
         const filterItems: CheckboxItem[] = this.midifile.trackNames

@@ -52,9 +52,8 @@ export abstract class AView<TData = any> {
         }
     }
 
-    /** a track is visible until the filter is initialized */
     protected isTrackVisible(trackIndex: number): boolean {
-        return !!this.trackFilter.selected[trackIndex] || !this.trackFilter.initalized;
+        return this.trackFilter.isVisible(trackIndex);
     }
 
     getEventLabelHtmlText(trackIndex: number, eventIndex: number): string | null {

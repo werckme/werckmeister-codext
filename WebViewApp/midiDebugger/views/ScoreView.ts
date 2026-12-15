@@ -18,6 +18,7 @@ export class ScoreView extends AView<string> {
     private resizeObserver: ResizeObserver | null = null;
     private toolkit: VerovioToolkit | null = null;
     private pages: HTMLElement[] = [];
+    private musicXml = "";
     /** incremented by every rendering, to ignore outdated ones */
     private renderId = 0;
 
@@ -54,9 +55,14 @@ export class ScoreView extends AView<string> {
             this.container = document.createElement("div");
             this.container.className = "score-view";
             this.element.appendChild(this.container);
-            this.renderOnResize(this.container, musicXml);
+            this.renderOnResize(this.container);
         }
         const container = this.container;
+        this.musicXml = musicXml;
+        if (!musicXml.includes("<score-part ")) {
+            this.showMessage("All tracks are hidden.");
+            return;
+        }
         const toolkit = await this.getToolkit();
         if (renderId !== this.renderId) {
             return;
@@ -119,7 +125,7 @@ export class ScoreView extends AView<string> {
     }
 
     /** the line breaks depend on the width */
-    private renderOnResize(container: HTMLElement, musicXml: string): void {
+    private renderOnResize(container: HTMLElement): void {
         if (typeof ResizeObserver === "undefined") {
             return;
         }
@@ -130,7 +136,7 @@ export class ScoreView extends AView<string> {
                 return;
             }
             width = container.clientWidth;
-            this.render(musicXml);
+            this.render(this.musicXml);
         }, 300);
         this.resizeObserver = new ResizeObserver(onResize);
         this.resizeObserver.observe(container);

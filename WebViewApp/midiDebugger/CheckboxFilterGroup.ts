@@ -19,6 +19,11 @@ export class CheckboxFilterGroup {
     selectionChangedDelay = 300;
     private notifyTimer: ReturnType<typeof setTimeout> | undefined;
 
+    /** everything is visible until the filter is initialized */
+    isVisible(value: number): boolean {
+        return !!this.selected[value] || !this.initalized;
+    }
+
     createElement(checkboxItems: CheckboxItem[]): HTMLDivElement {
         this.initalized = true;
         const div = document.createElement("div");

@@ -316,7 +316,7 @@ describe("DebuggerComponent", () => {
         changeValue(query<HTMLSelectElement>("#view-switch-ctrl"), "scoreview");
         assert.deepStrictEqual(requests(), ["midi", "musicXml"]);
         assert.strictEqual(query(".error-message").textContent, "Loading score ...");
-        assert.strictEqual(document.querySelector("#filter input"), null);
+        assert.ok(query("#filter input"), "all views have the same filter");
 
         send(dbg, { musicXmlError: "unknown mode" });
         assert.strictEqual(query(".error-message").textContent, "unknown mode");
