@@ -91,13 +91,6 @@ export abstract class AView<TData = any> {
         return null;
     }
 
-    /**
-     * Shows the play position (in quarters, 0: stopped).
-     * @param _follow scroll to the position
-     */
-    setPosition(_position: number, _follow: boolean): void {
-    }
-
     /** clears the view and renders the data */
     abstract update(data: TData): void;
     abstract render(data: TData): void;

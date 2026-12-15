@@ -120,11 +120,6 @@ export const styles = `
     fill: currentColor;
 }
 
-.score-view g.note.playing {
-    color: var(--vscode-charts-blue, #3794ff);
-    fill: var(--vscode-charts-blue, #3794ff);
-}
-
 
 /* LIST VIEW */
 .wm-dbg-listview {

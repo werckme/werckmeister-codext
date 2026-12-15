@@ -3,25 +3,11 @@ import { CheckboxFilterGroup } from "../CheckboxFilterGroup";
 import { loadVerovio, VerovioToolkit } from "../score/verovio";
 import { AView } from "./AView";
 
-/** a note as written in the score, notes divided by ties have one for every part */
-interface WrittenNote {
-    /** the id in the musicxml and the svg */
-    id: string;
-    /** in quarters */
-    start: number;
-    end: number;
-}
-
 /** size of the notation in percent */
 const scale = 40;
 /** in pixel */
 const pageHeight = 800;
 const minPageWidth = 400;
-/** the top of the window is covered by the transport */
-const topOffset = 130;
-const playingClass = "playing";
-/** a larger step (in quarters) between two positions is a jump */
-const maxPositionStep = 2;
 
 /**
  * Shows the MusicXML of the werckmeister compiler, engraved by verovio.
@@ -32,10 +18,6 @@ export class ScoreView extends AView<string> {
     private resizeObserver: ResizeObserver | null = null;
     private toolkit: VerovioToolkit | null = null;
     private pages: HTMLElement[] = [];
-    /** TODO: the compiler writes no note ids, without them the playing notes can not be highlighted */
-    private notes: WrittenNote[] = [];
-    private position = 0;
-    private playingNotes: WrittenNote[] = [];
     /** incremented by every rendering, to ignore outdated ones */
     private renderId = 0;
 
@@ -93,7 +75,6 @@ export class ScoreView extends AView<string> {
             throw new Error("verovio could not read the score");
         }
         this.toolkit = toolkit;
-        this.playingNotes = this.findPlayingNotes(this.position, this.position);
         this.renderPages(container, toolkit);
         this.endRender();
     }
@@ -130,75 +111,11 @@ export class ScoreView extends AView<string> {
         }
         page.innerHTML = this.toolkit.renderToSVG(Number(page.dataset.page));
         page.style.minHeight = "";
-        this.highlightPlayingNotes();
-    }
-
-    /** highlights the playing notes, it is called whenever the player sends its position */
-    setPosition(position: number, follow: boolean): void {
-        if (position === this.position) {
-            return;
-        }
-        const step = position - this.position;
-        // short notes between two positions are shown too
-        const from = step > 0 && step <= maxPositionStep ? this.position : position;
-        this.position = position;
-        this.playingNotes = this.findPlayingNotes(from, position);
-        this.highlightPlayingNotes();
-        if (follow && position > 0) {
-            this.scrollToPosition();
-        }
-    }
-
-    /** the notes sounding at the position and those which began after `from` */
-    private findPlayingNotes(from: number, position: number): WrittenNote[] {
-        if (position <= 0) {
-            return [];
-        }
-        return this.notes.filter(x => x.start <= position && (x.end > position || x.start > from));
-    }
-
-    private findNoteElement(note: WrittenNote): Element | null {
-        return this.container && this.container.querySelector(`[id="${note.id}"]`);
-    }
-
-    private highlightPlayingNotes(): void {
-        const elements = new Set(this.playingNotes.map(x => this.findNoteElement(x)));
-        for (const element of Array.from(this.container?.querySelectorAll(`.${playingClass}`) || [])) {
-            if (!elements.has(element)) {
-                element.classList.remove(playingClass);
-            }
-        }
-        elements.forEach(x => x?.classList.add(playingClass));
-    }
-
-    /** scrolls to the current system if it is not visible */
-    private scrollToPosition(): void {
-        const note = _.findLast(this.notes, x => x.start <= this.position);
-        if (!note || !this.toolkit) {
-            return;
-        }
-        const page = this.pages[this.toolkit.getPageWithElement(note.id) - 1];
-        if (!page) {
-            return;
-        }
-        this.renderPage(page);
-        const system = this.findNoteElement(note)?.closest("g.system");
-        if (!system) {
-            return;
-        }
-        const scrollView = document.documentElement;
-        const { top, bottom } = system.getBoundingClientRect();
-        const isVisible = top >= topOffset - 1 && bottom <= scrollView.clientHeight;
-        if (!isVisible) {
-            scrollView.scrollTop += top - topOffset;
-        }
     }
 
     private resetScore(): void {
         this.toolkit = null;
         this.pages = [];
-        this.notes = [];
-        this.playingNotes = [];
     }
 
     /** the line breaks depend on the width */
