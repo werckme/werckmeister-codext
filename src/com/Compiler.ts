@@ -9,6 +9,7 @@ import { existsSync as exists } from 'fs';
 export const CompilerExecutable = IsWindows ? 'sheetc.exe' : 'sheetc';
 
 const debugSymbolSupportVersion = 10410;
+const musicXmlSupportVersion = "1.4.8";
 
 export enum CompilerMode {
     normal = "normal",
@@ -72,6 +73,19 @@ export function werckmeisterVersionToNumber(version: string) {
     return number;
 }
 
+/** compares every part of the version as number: 1.4.10 is newer than 1.4.8 */
+export function isVersionAtLeast(version: string, minimumVersion: string): boolean {
+    const parts = version.split(".").map(Number);
+    const minimumParts = minimumVersion.split(".").map(Number);
+    for (let i = 0; i < minimumParts.length; ++i) {
+        const part = parts[i] || 0;
+        if (part !== minimumParts[i]) {
+            return part > minimumParts[i];
+        }
+    }
+    return true;
+}
+
 export class ValidationResult {
     constructor(public source: IValidationResult|IValidationErrorResult) {}
     get hasErrors(): boolean {
@@ -110,6 +124,14 @@ export class Compiler {
             return false;
         }
         return _debugSymbolSupport;
+    }
+
+    /** throws a VersionMismatchException if the compiler can not write MusicXML */
+    async checkMusicXmlSupport(): Promise<void> {
+        const version = await this.getVersion();
+        if (!isVersionAtLeast(version, musicXmlSupportVersion)) {
+            throw new VersionMismatchException(version, musicXmlSupportVersion);
+        }
     }
 
     async checkVersion() {

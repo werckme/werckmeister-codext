@@ -5,7 +5,7 @@ import { Player, getPlayer, OnPlayerMessageEvent, OnPlayerStateChanged, PlayerSt
 import { AWebView } from './AWebView';
 import { WMCommandStop, WMCommandPlay, WMCommandPause, WMCommandOpenDebugger, WMCommandRevalInDebugView } from '../extension';
 import { ISheetInfo } from './SheetInfo';
-import { Compiler, CompilerMode, unknownSourcePositionValue } from './Compiler';
+import { Compiler, CompilerMode, unknownSourcePositionValue, VersionMismatchException } from './Compiler';
 import { getSheetHistory } from './SheetHistory';
 import { getLanguage } from '../language/Language';
 
@@ -201,14 +201,18 @@ export class InspectorView extends AWebView {
 	private async sendMusicXml(sheetPath: string, isOutdated: () => boolean) {
 		const sheetName = path.basename(sheetPath);
 		try {
-			const musicXml = await new Compiler().compile(sheetPath, CompilerMode.musicXml);
+			const compiler = new Compiler();
+			await compiler.checkMusicXmlSupport();
+			const musicXml = await compiler.compile(sheetPath, CompilerMode.musicXml);
 			if (!isOutdated()) {
 				this.postMessage({musicXml, sheetPath, sheetName});
 			}
 		} catch (ex) {
-			// e.g. a sheet error or a compiler without musicXml support
+			const musicXmlError = ex instanceof VersionMismatchException
+				? `The score view requires Werckmeister ${ex.minimumVersion} or newer. You are using version ${ex.currentVersion}.`
+				: String(ex);
 			if (!isOutdated()) {
-				this.postMessage({musicXmlError: String(ex), sheetPath, sheetName});
+				this.postMessage({musicXmlError, sheetPath, sheetName});
 			}
 		}
 	}
