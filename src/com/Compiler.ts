@@ -128,6 +128,7 @@ export class Compiler {
 
     private _execute(cmd:string, args: string[], callback: (err:any, stdout: any, stderr: any)=>void): ChildProcess {
         const newProcess = spawn(cmd, args);
+        newProcess.stdout.setEncoding('utf8'); // a multibyte character may be split into two chunks
         let stdout = "";
         let stderr = "";
         newProcess.stdout.on('data', (data) => {
